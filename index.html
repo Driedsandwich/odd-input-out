@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+    <link rel="icon" href="data:,">
+    <title>Behavioural Diff</title>
+  </head>
+  <body>
+    <main>
+      <h1>Behavioural Diff</h1>
+      <p>Code runs in your own browser. Run only code you trust.</p>
+      <form id="comparison" novalidate>
+        <p><label for="before">Before code</label> <textarea id="before" name="before" spellcheck="false" required></textarea></p>
+        <p><label for="after">After code</label> <textarea id="after" name="after" spellcheck="false" required></textarea></p>
+        <p><label for="seed">Seed</label> <input id="seed" name="seed" type="number" min="0" step="1" required></p>
+        <p><label for="cases">Number of cases</label> <input id="cases" name="cases" type="number" min="1" step="1" required></p>
+        <button type="submit">Run comparison</button>
+        <button id="cancel" type="button" disabled>Cancel comparison</button>
+      </form>
+      <section aria-labelledby="examples-title">
+        <h2 id="examples-title">Examples</h2>
+        <ul id="examples"></ul>
+      </section>
+      <section aria-labelledby="results-title">
+        <h2 id="results-title">Results</h2>
+        <p id="run-status" role="status" aria-atomic="true"></p>
+        <section id="finding" aria-labelledby="finding-title" hidden>
+          <h3 id="finding-title">Finding details</h3>
+          <label for="selected-finding">Finding</label>
+          <select id="selected-finding"></select>
+          <h4>Reduced input</h4>
+          <pre id="reduced-input"></pre>
+          <h4>Before outcome</h4>
+          <pre id="before-outcome"></pre>
+          <h4>Before arguments after the call</h4>
+          <pre id="before-arguments"></pre>
+          <h4>After outcome</h4>
+          <pre id="after-outcome"></pre>
+          <h4>After arguments after the call</h4>
+          <pre id="after-arguments"></pre>
+          <p id="vitest-instructions"></p>
+          <div id="test-export">
+            <label for="vitest">Generated Vitest test</label>
+            <textarea id="vitest" readonly spellcheck="false" aria-describedby="vitest-instructions"></textarea>
+            <button id="copy" type="button">Copy Vitest test</button>
+            <button id="download" type="button">Download Vitest test</button>
+          </div>
+          <p id="export-status" role="status"></p>
+        </section>
+        <section id="trial-section" aria-labelledby="trials-title" hidden>
+          <h3 id="trials-title">Tried inputs</h3>
+          <ol id="trials"></ol>
+        </section>
+      </section>
+    </main>
+    <script type="module" src="./src/app/main.ts"></script>
+  </body>
+</html>

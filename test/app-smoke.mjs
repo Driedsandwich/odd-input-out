@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright";
+
+const folder = "/nested/tools/diff/";
+const build = new URL("../dist-app/", import.meta.url);
+const lateRequests = [];
+const pageErrors = [];
+let loaded = false;
+const server = createServer(async (req, res) => {
+  if (loaded) lateRequests.push(req.url);
+  const name = req.url === folder ? "index.html" : req.url?.slice(folder.length);
+  if (!req.url?.startsWith(folder) || !/^(index\.html|assets\/[\w.-]+\.js)$/.test(name ?? "")) {
+    res.writeHead(404).end();
+    return;
+  }
+  try {
+    const bytes = await readFile(new URL(name, build));
+    res.writeHead(200, { "Content-Type": name.endsWith(".html") ? "text/html" : "text/javascript" }).end(bytes);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+
+let browser;
+let page;
+let status;
+let run;
+let cancel;
+let sourceBefore;
+let sourceAfter;
+let trials;
+
+before(async () => {
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const url = `http://127.0.0.1:${server.address().port}${folder}`;
+  browser = await chromium.launch();
+  const context = await browser.newContext({ serviceWorkers: "block", permissions: ["clipboard-read", "clipboard-write"] });
+  await context.route(/^https?:/, async (route) => {
+    if (loaded || !route.request().url().startsWith(url)) {
+      lateRequests.push(route.request().url());
+      await route.abort();
+    } else {
+      await route.continue();
+    }
+  });
+  page = await context.newPage();
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.setDefaultTimeout(8_000);
+  status = page.locator("#run-status");
+  run = page.getByRole("button", { name: "Run comparison" });
+  cancel = page.getByRole("button", { name: "Cancel comparison" });
+  sourceBefore = page.getByLabel("Before code");
+  sourceAfter = page.getByLabel("After code");
+  trials = page.locator("#trials > li");
+  const response = await page.goto(url, { waitUntil: "load" });
+  assert.equal(response.status(), 200, "Serve the built app. Run npm run build:app first.");
+  loaded = true;
+  await context.setOffline(true);
+});
+
+after(async () => {
+  await browser?.close();
+  if (server.listening) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+});
+
+async function waitForStatus(text) {
+  await status.filter({ hasText: text }).waitFor();
+}
+
+test("loads and computes the first example below a static subfolder, then repeats deterministically by keyboard", async () => {
+  await waitForStatus(/inputs tried, 1 differs/);
+  assert.match(await sourceBefore.inputValue(), /shippingTotal/);
+  assert.match(await sourceAfter.inputValue(), /shippingTotal/);
+  assert.match(await page.locator("#before-outcome").textContent(), /"kind": "return"/);
+  assert.match(await page.locator("#after-outcome").textContent(), /"kind": "throw"/);
+  const summary = await status.textContent();
+  const attempts = await trials.allTextContents();
+  assert.equal(attempts.length, Number.parseInt(summary, 10));
+  assert.match(summary, /No difference found is not a proof/);
+  await run.press("Enter");
+  await waitForStatus(/inputs tried, 1 differs/);
+  assert.equal(await status.textContent(), summary);
+  assert.deepEqual(await trials.allTextContents(), attempts);
+});
+
+test("loads the mutation example in one action and copies and downloads its actual test", async () => {
+  await page.getByRole("button", { name: "first priority", exact: true }).press("Enter");
+  await waitForStatus(/inputs tried, [1-9]\d* differ/);
+  assert.equal(await page.locator("#before-outcome").textContent(), await page.locator("#after-outcome").textContent());
+  assert.notEqual(await page.locator("#before-arguments").textContent(), await page.locator("#after-arguments").textContent());
+  assert.ok(await trials.filter({ hasText: /different mutation \(group/ }).count());
+  const text = await page.getByLabel("Generated Vitest test").inputValue();
+  assert.match(text, /firstPriority/);
+  await page.getByRole("button", { name: "Copy Vitest test" }).press("Enter");
+  await page.getByText("Vitest test copied.", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download Vitest test" }).press("Enter");
+  const file = await download;
+  assert.equal(file.suggestedFilename(), "regression.test.ts");
+  assert.equal(await readFile(await file.path(), "utf8"), text);
+});
+
+test("reports no finding and unsupported source and keeps labels connected to their error", async () => {
+  await page.getByRole("button", { name: "normalise label", exact: true }).press("Enter");
+  await waitForStatus(/No difference found\. .* 0 differ/);
+  assert.equal(await page.getByLabel("Finding", { exact: true }).isVisible(), false);
+  await sourceBefore.fill("import dep from './dep.js'; export default () => dep;");
+  await run.press("Enter");
+  await waitForStatus(/BEFORE code could not be analysed/);
+  assert.match(await status.textContent(), /self-contained function/);
+  assert.equal(await sourceBefore.getAttribute("aria-invalid"), "true");
+  assert.equal(await sourceBefore.getAttribute("aria-describedby"), "run-status");
+});
+
+test("streams tried inputs during a run and can replace or cancel a running comparison", async () => {
+  const slow = "export default async (x: number) => { await new Promise(r => setTimeout(r, 25)); return x; };";
+  await sourceBefore.fill(slow);
+  await sourceAfter.fill(slow);
+  await run.press("Enter");
+  await trials.first().waitFor();
+  assert.equal(await cancel.isEnabled(), true);
+  await cancel.press("Enter");
+  await waitForStatus(/Comparison cancelled/);
+  assert.equal(await trials.count(), 0);
+
+  await run.press("Enter");
+  await trials.first().waitFor();
+  await page.getByRole("button", { name: "shipping total", exact: true }).press("Enter");
+  await waitForStatus(/inputs tried, 1 differs/);
+  assert.match(await sourceBefore.inputValue(), /shippingTotal/);
+});
+
+test("stops a looping function, preserves the timed-out input, and supports a following run", async () => {
+  await sourceBefore.fill("export default () => 1;");
+  await sourceAfter.fill("export default () => { for (;;) {} };");
+  await run.press("Enter");
+  await waitForStatus(/took too long and was stopped/);
+  assert.match(await trials.first().textContent(), /timeout/);
+  assert.equal(await cancel.isEnabled(), false);
+  await page.getByRole("button", { name: "shipping total", exact: true }).press("Enter");
+  await waitForStatus(/inputs tried, 1 differs/);
+});
+
+test("explains an execution error and supports correcting the input", async () => {
+  await sourceBefore.fill("export default () => Symbol();");
+  await sourceAfter.fill("export default () => 1;");
+  await run.press("Enter");
+  await waitForStatus(/could not finish/);
+  assert.match(await status.textContent(), /return or throw values the app can record, then try again/);
+  await sourceBefore.fill("export default () => 1;");
+  await run.press("Enter");
+  await waitForStatus(/No difference found\. 1 input tried, 0 differ/);
+});
+
+test("makes zero network requests after initial load and has no page errors", () => {
+  assert.deepEqual(lateRequests, []);
+  assert.deepEqual(pageErrors, []);
+});

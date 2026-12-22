@@ -59,6 +59,13 @@ function label(path: Path, parameters: readonly Parameter[]): string {
 
 /** Group reduced findings with predicates checked against every supplied passing trial. */
 export function group(findings: Finding[], trials: Trial[], parameters: readonly Parameter[] = []): Group[] {
+  return groupTrials(findings, trials, parameters);
+}
+
+export type ReportGroup = (index: number, category: Finding["category"], matches: (args: Input[]) => boolean) => void;
+
+export function groupTrials(findings: Finding[], trials: Trial[], parameters: readonly Parameter[],
+  reportGroup?: ReportGroup): Group[] {
   const groups: Group[] = [];
   const categories = new Set(findings.map((finding) => finding.category));
   const paths = pathsFrom([...trials, ...findings], parameters);
@@ -76,21 +83,23 @@ export function group(findings: Finding[], trials: Trial[], parameters: readonly
     const failedInputs = new Map([...trials, ...remaining].filter((trial) => trial.category === category)
       .map((trial) => [snapshotKey(trial.args), trial.args]));
     while (remaining.length) {
-      let best: { text: string; matching: Finding[]; evidence: number } | undefined;
+      let best: { predicate: typeof predicates[number]; matching: Finding[]; evidence: number } | undefined;
       for (const predicate of predicates) {
         const matching = remaining.filter((finding) => predicate.test(finding.args) &&
           (!finding.originalArgs || predicate.test(finding.originalArgs)));
         if (!matching.length || matching.length < (best?.matching.length ?? 0)) continue;
         const evidence = [...failedInputs.values()].filter(predicate.test).length;
         if (!best || matching.length > best.matching.length || evidence > best.evidence) {
-          best = { text: predicate.text, matching, evidence };
+          best = { predicate, matching, evidence };
         }
       }
       if (!best) {
+        reportGroup?.(groups.length, category, () => true);
         groups.push({ category, predicate: null, findings: remaining, matchingTrials: 0 });
         break;
       }
-      groups.push({ category, predicate: best.text, findings: best.matching, matchingTrials: best.evidence });
+      reportGroup?.(groups.length, category, best.predicate.test);
+      groups.push({ category, predicate: best.predicate.text, findings: best.matching, matchingTrials: best.evidence });
       const used = new Set(best.matching);
       remaining = remaining.filter((finding) => !used.has(finding));
     }

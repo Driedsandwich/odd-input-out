@@ -14,10 +14,12 @@
   "files": ["dist", "src/samples", "README.md", "LIMITS.md", "DEPENDENCIES.md", "LICENSE"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "build:app": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "node test/app-smoke.mjs",
     "cli": "node dist/cli.js"
   },
   "dependencies": { "typescript": "5.9.3" },
-  "devDependencies": { "@types/node": "22.20.8", "vite": "8.4.5", "vitest": "5.1.2" }
+  "devDependencies": { "@types/node": "22.20.8", "playwright": "1.66.1", "vite": "8.4.5", "vitest": "5.1.2" }
 }

@@ -1,0 +1,8 @@
+import type { ErrorField, FindingDetails, FindingGroup, Progress, TrialGroup, TriedInput } from "./types.ts";
+
+export type WorkerUpdate =
+  | { kind: "progress"; progress: Progress; trials: TriedInput[] }
+  | { kind: "complete"; generatedCases: number; trialGroups: TrialGroup[]; groups: FindingGroup[];
+      findings: FindingDetails[] }
+  | { kind: "unsupported-input"; field: ErrorField; message: string }
+  | { kind: "error"; code: "execution" | "timeout"; message: string };

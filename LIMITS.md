@@ -6,6 +6,13 @@ The runners are **not a security boundary against hostile code**. Run only code 
 
 A runner evaluates a fresh module for each call and reuses its worker realm until a deadline or failure. Global changes and tasks left running in that realm can affect future observations. Worker startup has a separate deadline. Invocation deadlines include messaging, evaluation, promise settlement, and snapshotting. Timing varies with the environment and a deadline alone does not establish an infinite loop or a behaviour change. Even two timeouts are reported as `timeout`.
 
+## Browser app
+
+- The production build makes no network requests after loading its HTML and JavaScript. It uses bundled blob workers and a content security policy that blocks connections. Serve it over HTTP or HTTPS with Web Worker and dynamic function evaluation support. Direct clipboard access depends on browser permissions and may require a secure context. The generated text remains selectable and downloadable.
+- The page accepts seeds from 0 to 4294967295 and a budget from 1 to 1000 generated cases. The generator can produce fewer inputs for small domains, and reduction can add distinct attempts. A repeat uses the same seed and budget. Code that depends on time, randomness or worker globals can still produce different observations.
+- The app stops on the first comparison with a timed-out call. Each invocation gets 500 ms, and a comparison worker that sends no update for 30 seconds is stopped. Slow valid code can reach either deadline. The error state retains streamed classifications, including a timed-out trial when available. An execution error can interrupt a trial before the engine classifies it.
+- Each tried input is shown once, in evaluation order. Group assignments are provisional by category while work is in progress. Finished trials use the first applicable group for that category and stay in the category when no group applies.
+
 ## Source and input coverage
 
 - Analysis supports a default export, a single named exported function, or a single discoverable top-level function. It accepts declarations, function expressions, and arrows. Static imports and external re-exports are rejected. Module loading, CommonJS assignment entry points, methods requiring a receiver, generators, and JSX are outside the supported model.

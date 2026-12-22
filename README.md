@@ -2,6 +2,23 @@
 
 Compare two versions of a self-contained JavaScript or TypeScript function on generated inputs. The engine reports observed differences, reduces counterexamples, and can write a Vitest regression asserting the BEFORE behaviour. Analysis, execution, and reporting run locally.
 
+## Browser app
+
+```sh
+npm ci
+npm run build:app
+```
+
+Serve the contents of `dist-app` from any directory on a static site. Open the directory URL with its trailing slash. The build uses relative asset URLs and includes the engine, workers and examples. Once the page has loaded, the app makes no network requests. Code runs in the visitor's own browser. Run only code you trust.
+
+The first example runs when the page opens. Each example button loads and runs its pair. Edit either version, the seed, or the case count, then choose **Run comparison**. The default seed is 0 and the default budget is 40 generated cases. The same code and settings repeat the same inputs for deterministic functions. The list shows all distinct classified inputs in order, including inputs tried during reduction.
+
+Select a finding to see the reduced input, both outcomes and separate post-call argument snapshots. Where a Vitest test is available, copy it or download it as `regression.test.ts`. The test asserts the captured BEFORE behaviour. Follow the on-page instructions to provide the subject module and export.
+
+The unstyled reference page binds to the framework-free controller in [src/app](src/app). Use `createBrowserController()` from a Vite entry point to access `getState()`, `subscribe(listener)` and the typed actions. The state is JSON serialisable and uses the engine's tagged snapshots for inputs and observations. Subscribing immediately delivers the current state and returns an unsubscribe function. `loadExample(id)` runs the example, `run()` starts a fresh comparison, and `edit(field, value)` or `cancel()` clears the current run. A replacement screen can call `loadExample(examples[0].id)` to start with the same example.
+
+During a run, `trials` grows in batches and each trial belongs to its category. When grouping finishes, a trial that matches a finding group carries its index into `groups`. A trial matching several groups uses the first one. Trials without a finding group retain their category. A result exposes the findings and the selected finding index. The `no-finding` state includes the same count sentence and tried-input evidence.
+
 ## CLI
 
 Use Node 22.12 or later in the Node 22 series.
@@ -77,13 +94,11 @@ Comparison categories are `same`, `different-return`, `one-throws`, `different-t
 ```sh
 npm run typecheck
 npm test
-```
-
-The eight sample pairs and their expected results are in [src/samples/index.ts](src/samples/index.ts). An optional browser smoke test builds a small Vite fixture and exercises the browser worker using a locally installed browser.
-
-```sh
 npm run build
-npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.1
+npm run build:app
 npx playwright install chromium
 node test/browser-smoke.mjs
+npm run test:browser
 ```
+
+The eight sample pairs and their expected results are in [src/samples/index.ts](src/samples/index.ts). The runner smoke test exercises the published browser API through a Vite fixture. The app smoke test serves the production build from a subfolder, blocks networking after the initial page load and checks both request attempts and application behaviour.

@@ -3,7 +3,8 @@ import { compare } from "./compare.ts";
 import type { CompareOptions } from "./compare.ts";
 import { generate, inputParameters } from "./generate.ts";
 import type { GenerateOptions } from "./generate.ts";
-import { group } from "./group.ts";
+import { groupTrials } from "./group.ts";
+import type { ReportGroup } from "./group.ts";
 import { shrink } from "./shrink.ts";
 import type { ShrinkOptions } from "./shrink.ts";
 import { snapshotKey } from "./snapshot.ts";
@@ -30,8 +31,18 @@ function summary(analysis: Analysis): AnalysisSummary {
 /** Analyse, generate, compare, reduce and group using a caller-owned runner. */
 export async function diff(beforeSource: string, afterSource: string, runner: Runner,
   options: DiffOptions = {}): Promise<DiffResult> {
-  const before = analyse(beforeSource);
-  const after = analyse(afterSource);
+  return runDiff(analyse(beforeSource), analyse(afterSource), runner, options);
+}
+
+interface DiffProgress {
+  onPhase(phase: "checking" | "reducing" | "grouping", generatedTotal: number): void;
+  onTrial(trial: Trial): void;
+  onGroup: ReportGroup;
+}
+
+/** Run the pipeline on prepared sources, optionally reporting observations to the app. */
+export async function runDiff(before: Analysis, after: Analysis, runner: Runner,
+  options: DiffOptions, progress?: DiffProgress): Promise<DiffResult> {
   const parameters = inputParameters(before, after);
   const inputs = generate(before, after, options);
   const trials = new Map<string, Trial>();
@@ -42,11 +53,14 @@ export async function diff(beforeSource: string, afterSource: string, runner: Ru
     if (existing) return existing;
     const result = { args, ...await compare(runner, before, after, args, options) };
     trials.set(key, result);
+    progress?.onTrial(result);
     return result;
   }
 
   const generated: Trial[] = [];
+  progress?.onPhase("checking", inputs.length);
   for (const input of inputs) generated.push(await evaluate(input));
+  progress?.onPhase("reducing", inputs.length);
   const reduced = new Map<string, Finding>();
   // Keep separate origins for grouping even when their reduced examples coincide.
   const origins: Finding[] = [];
@@ -58,6 +72,7 @@ export async function diff(beforeSource: string, afterSource: string, runner: Ru
     origins.push(finding);
   }
   const tried = [...trials.values()];
+  progress?.onPhase("grouping", inputs.length);
   return { before: summary(before), after: summary(after), parameters, generatedCases: inputs.length,
-    trials: tried, findings: [...reduced.values()], groups: group(origins, tried, parameters) };
+    trials: tried, findings: [...reduced.values()], groups: groupTrials(origins, tried, parameters, progress?.onGroup) };
 }
