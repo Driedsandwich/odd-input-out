@@ -101,11 +101,18 @@ export interface Finding extends Trial {
   locallyMinimal: boolean;
 }
 
-export interface Group {
+export interface MergedFinding extends Finding {
+  /** Count of distinct reduced inputs represented by this finding, including args. */
+  reducedInputCount: number;
+  /** Distinct reduced inputs, with the representative first. */
+  reducedInputs: Input[][];
+}
+
+export interface Group<F extends Finding = Finding> {
   category: Finding["category"];
   /** A readable predicate. Null means the supported checks found no separating predicate. */
   predicate: string | null;
-  findings: Finding[];
+  findings: F[];
   /** Number of distinct observed inputs of this category covered by the predicate. */
   matchingTrials: number;
 }

@@ -1,5 +1,18 @@
 import type { Snapshot } from "./types.ts";
 
+export function snapshotRecord(value: Snapshot | undefined): Record<string, Snapshot> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : undefined;
+}
+
+export function snapshotEntries(value: Record<string, Snapshot> | undefined): [string, Snapshot][] {
+  return (value?.entries as [string, Snapshot][] | undefined) ?? [];
+}
+
+export function isArrayIndex(key: string): boolean {
+  const index = Number(key);
+  return Number.isInteger(index) && index >= 0 && index < 2 ** 32 - 1 && String(index) === key;
+}
+
 /** Capture own enumerable data, special primitive values and cyclic references. */
 export function snapshot(value: unknown): Snapshot {
   return snapshotOrdered(value);

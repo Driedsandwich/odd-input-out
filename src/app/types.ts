@@ -37,6 +37,8 @@ export type TestExport = { kind: "available"; text: string; message: string } | 
 export interface FindingDetails {
   readonly category: FindingCategory;
   readonly reducedInput: Snapshot;
+  readonly reducedInputCount: number;
+  readonly reducedInputs: readonly Snapshot[];
   readonly before: RunResult;
   readonly after: RunResult;
   readonly locallyMinimal: boolean;
@@ -59,6 +61,7 @@ interface CommonState {
 }
 
 interface FinishedState extends CommonState {
+  readonly functionName: string;
   readonly generatedCases: number;
   readonly groups: readonly FindingGroup[];
   readonly different: number;

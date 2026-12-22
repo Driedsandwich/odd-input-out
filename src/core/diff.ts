@@ -1,4 +1,5 @@
 import { analyse } from "./analyse.ts";
+import { mergeFindings } from "./change.ts";
 import { compare } from "./compare.ts";
 import type { CompareOptions } from "./compare.ts";
 import { generate, inputParameters } from "./generate.ts";
@@ -8,7 +9,7 @@ import type { ReportGroup } from "./group.ts";
 import { shrink } from "./shrink.ts";
 import type { ShrinkOptions } from "./shrink.ts";
 import { snapshotKey } from "./snapshot.ts";
-import type { Analysis, Finding, Group, Input, Parameter, Runner, Trial } from "./types.ts";
+import type { Analysis, Finding, Group, Input, MergedFinding, Parameter, Runner, Trial } from "./types.ts";
 
 export type DiffOptions = GenerateOptions & CompareOptions & ShrinkOptions & {
   functionName?: string;
@@ -27,8 +28,8 @@ export interface DiffResult {
   propertyOrderDiffered: boolean;
   /** Includes generated cases and all distinct additional shrink attempts. */
   trials: Trial[];
-  findings: Finding[];
-  groups: Group[];
+  findings: MergedFinding[];
+  groups: Group<MergedFinding>[];
 }
 
 function summary(analysis: Analysis): AnalysisSummary {
@@ -78,15 +79,11 @@ export async function runDiff(before: Analysis, after: Analysis, runner: Runner,
     if (timeoutBudgetExhausted()) break;
   }
   progress?.onPhase("reducing", generated.length);
-  const reduced = new Map<string, Finding>();
   // Keep separate origins for grouping even when their reduced examples coincide.
   const origins: Finding[] = [];
   for (const trial of generated) {
     if (trial.category === "same" || trial.category === "inconclusive") continue;
-    const finding = await shrink(trial, parameters, evaluate, options, timeoutBudgetExhausted);
-    const key = finding.category + ":" + snapshotKey(finding.args);
-    if (!reduced.has(key) || finding.locallyMinimal) reduced.set(key, finding);
-    origins.push(finding);
+    origins.push(await shrink(trial, parameters, evaluate, options, timeoutBudgetExhausted));
   }
   const tried = [...trials.values()];
   progress?.onPhase("grouping", generated.length);
@@ -94,5 +91,7 @@ export async function runDiff(before: Analysis, after: Analysis, runner: Runner,
     inconclusive: tried.filter((trial) => trial.category === "inconclusive").length,
     timeoutBudgetExhausted: timeoutBudgetExhausted(),
     propertyOrderDiffered: tried.some((trial) => trial.propertyOrderDiffered),
-    trials: tried, findings: [...reduced.values()], groups: groupTrials(origins, tried, parameters, progress?.onGroup) };
+    trials: tried, findings: mergeFindings(origins),
+    groups: groupTrials(origins, tried, parameters, progress?.onGroup)
+      .map((group) => ({ ...group, findings: mergeFindings(group.findings) })) };
 }

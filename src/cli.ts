@@ -2,8 +2,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { diff, exportVitest, snapshot } from "./core/index.ts";
-import type { DiffResult, RunResult, Trial } from "./core/index.ts";
-import { guessedParameters, inputText } from "./core/format.ts";
+import type { DiffResult, MergedFinding, Trial } from "./core/index.ts";
+import { argumentChangesText, callText, guessedParameters, outcomeText, reducedInputCountText } from "./core/format.ts";
 import { createNodeRunner } from "./runner/node.ts";
 
 const usage = `Usage: behavioural-diff BEFORE AFTER [options]
@@ -32,32 +32,23 @@ function integer(name: string, value: string | undefined, min: number, max = Num
 }
 
 function trialJSON({ propertyOrderDiffered: _order, ...trial }: Trial) {
-  return { ...trial, args: snapshot(trial.args),
-    ...("originalArgs" in trial ? { originalArgs: snapshot(trial.originalArgs) } : {}) };
+  return { ...trial, args: snapshot(trial.args) };
+}
+
+function findingJSON({ originalArgs, reducedInputs, ...finding }: MergedFinding) {
+  return { ...trialJSON(finding), ...(originalArgs !== undefined ? { originalArgs: snapshot(originalArgs) } : {}),
+    reducedInputs: reducedInputs.map(snapshot) };
 }
 
 function reportJSON({ propertyOrderDiffered: _order, ...report }: DiffResult) {
-  return { ...report, trials: report.trials.map(trialJSON), findings: report.findings.map(trialJSON),
-    groups: report.groups.map((group) => ({ ...group, findings: group.findings.map(trialJSON) })) };
+  return { ...report, trials: report.trials.map(trialJSON), findings: report.findings.map(findingJSON),
+    groups: report.groups.map((group) => ({ ...group, findings: group.findings.map(findingJSON) })) };
 }
 
 function printJSON(value: unknown) {
   console.log(JSON.stringify(value, (_key, item: unknown) =>
     item === undefined || typeof item === "number" && (!Number.isFinite(item) || Object.is(item, -0))
       ? snapshot(item) : item));
-}
-
-function outcomeText(result: RunResult): string {
-  switch (result.status) {
-    case "completed": {
-      const { outcome, thenable, argumentsAfter } = result.observation;
-      return `${thenable ? outcome.kind === "throw" ? "rejected" : "fulfilled" : outcome.kind} ${JSON.stringify(outcome.value)}`
-        + ` (arguments after call ${JSON.stringify(argumentsAfter)})`;
-    }
-    case "timeout": return "timed out";
-    case "error": return result.message;
-    case "unrecordable": return result.reason;
-  }
 }
 
 async function main(): Promise<number> {
@@ -123,13 +114,17 @@ async function main(): Promise<number> {
       if (values.json) printJSON({ status: allInconclusive ? "inconclusive" : "ok", seed,
         ...reportJSON(result), testExport, ...(message ? { message } : {}) });
       else {
-        console.log(`${result.findings.length} reduced findings from ${result.generatedCases} generated inputs (${result.trials.length} total, ${result.inconclusive} inconclusive).`);
+        const count = result.findings.length;
+        console.log(`${count} reduced ${count === 1 ? "finding" : "findings"} from ${result.generatedCases} generated inputs (${result.trials.length} total, ${result.inconclusive} inconclusive).`);
         const guesses = guessedParameters(result.parameters);
         if (guesses.length) console.log("Guessed parameter types — " + guesses.join(", "));
         for (const finding of result.findings) {
-          console.log(`${finding.category} | arguments ${inputText(finding.args)}`);
-          console.log(`  Before ${outcomeText(finding.before)}`);
-          console.log(`  After ${outcomeText(finding.after)}`);
+          const input = snapshot(finding.args);
+          console.log(`${finding.category} | ${callText(result.before.name, input)} | ${reducedInputCountText(finding.reducedInputCount)}`);
+          for (const [label, side] of [["Before", finding.before], ["After", finding.after]] as const) {
+            console.log(`  ${label} ${outcomeText(side)}`);
+            for (const change of argumentChangesText(input, side)) console.log("    " + change);
+          }
           console.log(`  Locally minimal | ${finding.locallyMinimal ? "yes" : "no"}`);
         }
         for (const group of result.groups) {

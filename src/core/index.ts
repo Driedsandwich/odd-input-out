@@ -12,5 +12,5 @@ export { observe } from "./observe.ts";
 export { shrink } from "./shrink.ts";
 export type { Evaluate, ShrinkOptions } from "./shrink.ts";
 export { snapshot } from "./snapshot.ts";
-export type { Analysis, Category, Comparison, Finding, FindingCategory, Group, Input, Observation, Parameter, Program,
+export type { Analysis, Category, Comparison, Finding, FindingCategory, Group, Input, MergedFinding, Observation, Parameter, Program,
   Runner, RunResult, Shape, Slot, Snapshot, Trial } from "./types.ts";

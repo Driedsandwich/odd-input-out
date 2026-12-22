@@ -1,6 +1,7 @@
 import { createBrowserController, examples, maxCases, maxSeed } from "./browser-controller.ts";
 import type { AppState } from "./browser-controller.ts";
-import type { RunResult } from "../core/types.ts";
+import { argumentChangesText, callText, outcomeText, reducedInputCountText, snapshotText } from "../core/format.ts";
+import type { RunResult, Snapshot } from "../core/types.ts";
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -101,12 +102,10 @@ function runMessage(state: AppState): string {
   }
 }
 
-function renderObservation(side: "before" | "after", result: RunResult) {
-  const observation = result.status === "completed" ? result.observation : undefined;
-  element(side + "-outcome").textContent = JSON.stringify(observation
-    ? { ...observation.outcome, thenable: observation.thenable } : result, null, 2);
-  element(side + "-arguments").textContent = observation
-    ? JSON.stringify(observation.argumentsAfter, null, 2) : "Unavailable";
+function renderObservation(side: "before" | "after", result: RunResult, input: Snapshot) {
+  element(side + "-outcome").textContent = outcomeText(result);
+  element(side + "-arguments").textContent = result.status === "completed"
+    ? argumentChangesText(input, result).join("\n") || "No argument changes." : "Unavailable";
 }
 
 function renderFinding(state: AppState) {
@@ -115,7 +114,7 @@ function renderFinding(state: AppState) {
   if (displayedFindings !== result?.findings) {
     displayedFindings = result?.findings;
     selector.replaceChildren(...(displayedFindings ?? []).map((item, index) =>
-      new Option(`${index + 1}. ${item.category.replaceAll("-", " ")}`, String(index))));
+      new Option(`${index + 1}. ${item.category.replaceAll("-", " ")} (${reducedInputCountText(item.reducedInputCount)})`, String(index))));
   }
 
   const selected = result?.findings[result.selectedFinding];
@@ -125,10 +124,10 @@ function renderFinding(state: AppState) {
   if (!result || !selected) return;
 
   selector.value = String(result.selectedFinding);
-  element("reduced-input").textContent = JSON.stringify(selected.reducedInput, null, 2);
+  element("reduced-input").textContent = callText(result.functionName, selected.reducedInput);
   element("local-minimality").textContent = selected.locallyMinimal ? "Locally minimal." : "Local minimality unconfirmed.";
-  renderObservation("before", selected.before);
-  renderObservation("after", selected.after);
+  renderObservation("before", selected.before, selected.reducedInput);
+  renderObservation("after", selected.after, selected.reducedInput);
   element("vitest-instructions").textContent = selected.vitest.message;
   element("test-export").hidden = selected.vitest.kind !== "available";
   vitest.value = selected.vitest.kind === "available" ? selected.vitest.text : "";
@@ -157,7 +156,7 @@ function renderTrials(state: AppState) {
         description += ` (group ${index + 1}${predicate ? ", " + predicate : ""})`;
       }
       const code = document.createElement("code");
-      code.textContent = JSON.stringify(trial.input);
+      code.textContent = snapshotText(trial.input);
       item.append(description + " ", code, trial.reason ? " " + trial.reason : "");
       fragment.append(item);
     }

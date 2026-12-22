@@ -1,4 +1,5 @@
 import { acceptsArguments } from "./generate.ts";
+import { changeKey } from "./change.ts";
 import { snapshotKey } from "./snapshot.ts";
 import type { Comparison, Finding, Input, Parameter, Trial } from "./types.ts";
 
@@ -8,7 +9,49 @@ export interface ShrinkOptions {
 }
 
 export type Evaluate = (args: Input[]) => Promise<Comparison>;
-type Candidate = Input[] | { from: number; to: number; withNumber: (n: number) => Input[] };
+type Interval = { from: number; to: number; withNumber: (n: number) => Input[] };
+type Candidate = Input[] | Interval;
+
+const simpleNumbers = [0, -0, ...[1, 2, 3, 4, 5, 0.5, 0.1, 0.2, 0.3, 0.4, 0.25, 0.01]
+  .flatMap((number) => [number, -number])];
+
+function* numberReductions(value: number, replace: (value: Input) => Input[]): Iterable<Candidate> {
+  const rank = simpleNumbers.findIndex((number) => Object.is(number, value));
+  if (rank >= 0) {
+    for (const number of simpleNumbers.slice(0, rank)) yield replace(number);
+    return;
+  }
+  for (const number of simpleNumbers) yield replace(number);
+
+  const limit = Number.MAX_SAFE_INTEGER;
+  if (!Number.isFinite(value)) {
+    for (const number of [limit, -limit, Number.MAX_VALUE, -Number.MAX_VALUE]) yield replace(number);
+    return;
+  }
+  const integer = Number.isInteger(value);
+  const truncated = Math.trunc(value);
+  const sign = Math.sign(value);
+  if (!integer && truncated !== 0) {
+    yield replace(truncated);
+    yield replace(truncated + sign);
+  }
+  if (Math.abs(value) > limit) yield replace(sign * limit);
+  if (!integer) {
+    const decimalPlaces = [1, 2, 3];
+    const precision = decimalPlaces.find((places) => Number(value.toFixed(places)) === value) ?? Infinity;
+    for (const places of decimalPlaces) {
+      if (places > precision) break;
+      const round = (number: number) => Number(number.toFixed(places));
+      const rounded = round(value);
+      const step = sign * 10 ** -places;
+      for (const number of [rounded, round(rounded - step), round(rounded + step)]) {
+        if (places < precision || Math.abs(number) < Math.abs(value)) yield replace(number);
+      }
+    }
+    if (Number.isFinite(precision)) return;
+  }
+  yield { from: integer ? 0 : truncated, to: value, withNumber: replace };
+}
 
 function* cuts(length: number): Iterable<[number, number]> {
   for (let size = length; size > 0; size = Math.floor(size / 2)) {
@@ -21,28 +64,7 @@ function* reductions(value: Input, replace: (value: Input) => Input[]): Iterable
   yield replace(undefined);
   yield replace(null);
   if (typeof value === "number") {
-    if (Object.is(value, 0)) return;
-    yield replace(0);
-    if (Object.is(value, -0)) return;
-    yield replace(-0);
-    if (!Number.isFinite(value)) {
-      yield replace(1);
-      yield replace(-1);
-      return;
-    }
-    const integer = Number.isInteger(value);
-    const truncated = Math.trunc(value);
-    const sign = Math.sign(value);
-    const simple = [sign, -sign, truncated, 0.5, -0.5];
-    for (const candidate of simple) {
-      if (Math.abs(candidate) < Math.abs(value) && (!integer || Number.isInteger(candidate))) yield replace(candidate);
-    }
-    yield { from: integer ? 0 : truncated, to: value, withNumber: replace };
-    // Also check the original simple steps when a type or non-monotone result limits bisection.
-    const steps = [Math.trunc(value / 2), value - sign, value / 2];
-    for (const candidate of steps) {
-      if (Math.abs(candidate) < Math.abs(value) && (!integer || Number.isInteger(candidate))) yield replace(candidate);
-    }
+    yield* numberReductions(value, replace);
   } else if (typeof value === "string") {
     for (const [start, end] of cuts(value.length)) yield replace(value.slice(0, start) + value.slice(end));
     for (let index = 0; index < value.length; index++) {
@@ -81,7 +103,7 @@ function* neighbours(args: Input[], parameters: readonly Parameter[]): Iterable<
   }
 }
 
-/** Reduce while preserving the finding category and respecting the evaluation budget. */
+/** Reduce while preserving the observed change and respecting the evaluation budget. */
 export async function shrink(trial: Trial, parameters: readonly Parameter[], evaluate: Evaluate,
   options: ShrinkOptions = {}, shouldStop = () => false): Promise<Finding> {
   const { maxEvaluations = 80 } = options;
@@ -89,6 +111,9 @@ export async function shrink(trial: Trial, parameters: readonly Parameter[], eva
   if (trial.category === "same" || trial.category === "inconclusive") throw new Error("Cannot shrink an input without a finding");
 
   const category = trial.category;
+  const key = changeKey(trial);
+  const preservesChange = (next: Trial) =>
+    next.category === category && (category === "non-deterministic" || changeKey(next) === key);
   let current = trial;
   let exhausted = false;
   let uncertain = false;
@@ -110,47 +135,67 @@ export async function shrink(trial: Trial, parameters: readonly Parameter[], eva
 
   search: while (!exhausted) {
     uncertain = false;
+    const intervals: Interval[] = [];
     for (const candidate of neighbours(current.args, parameters)) {
-      if (Array.isArray(candidate)) {
-        const next = await probe(candidate);
-        if (next?.category === category) {
+      if (!Array.isArray(candidate)) {
+        intervals.push(candidate);
+        continue;
+      }
+      const next = await probe(candidate);
+      if (next && preservesChange(next)) {
+        current = next;
+        continue search;
+      }
+      uncertain ||= next?.category === "inconclusive";
+      if (exhausted) break;
+    }
+    // A difficult boundary in one position must not use up the budget before simpler edits elsewhere.
+    for (const { from, to, withNumber } of intervals) {
+      if (exhausted) break;
+      const base = await probe(withNumber(from));
+      if (!base || base.category === "inconclusive") {
+        uncertain ||= base?.category === "inconclusive";
+        continue;
+      }
+      if (preservesChange(base)) {
+        current = base;
+        continue search;
+      }
+      const integer = Number.isInteger(to);
+      let pass = from;
+      let fail = to;
+      let best: Trial | undefined;
+      while (!exhausted) {
+        const midpoint = pass + (fail - pass) / 2;
+        const middle = integer ? Math.trunc(midpoint) : midpoint;
+        if (middle === pass || middle === fail) break;
+        const next = await probe(withNumber(middle));
+        if (!next || next.category === "inconclusive") {
+          uncertain ||= next?.category === "inconclusive";
+          break;
+        }
+        if (preservesChange(next)) {
+          fail = middle;
+          best = next;
+        } else {
+          pass = middle;
+        }
+      }
+      if (best) {
+        current = best;
+        continue search;
+      }
+      // Also try local steps when a non-monotone change limits bisection.
+      for (const number of [Math.trunc(to / 2), to - Math.sign(to), to / 2]) {
+        if (Math.abs(number) >= Math.abs(to) || (integer && !Number.isInteger(number))) continue;
+        const next = await probe(withNumber(number));
+        if (next && preservesChange(next)) {
           current = next;
           continue search;
         }
         uncertain ||= next?.category === "inconclusive";
-      } else {
-        const { from, to, withNumber } = candidate;
-        const base = await probe(withNumber(from));
-        if (!base || base.category === "inconclusive") {
-          uncertain ||= base?.category === "inconclusive";
-          continue;
-        }
-        const integer = Number.isInteger(to);
-        let pass = from;
-        let fail = to;
-        let best: Trial | undefined;
-        while (!exhausted) {
-          const midpoint = pass + (fail - pass) / 2;
-          const middle = integer ? Math.trunc(midpoint) : midpoint;
-          if (middle === pass || middle === fail) break;
-          const next = await probe(withNumber(middle));
-          if (!next || next.category === "inconclusive") {
-            uncertain ||= next?.category === "inconclusive";
-            break;
-          }
-          if (next.category === category) {
-            fail = middle;
-            best = next;
-          } else {
-            pass = middle;
-          }
-        }
-        if (best) {
-          current = best;
-          continue search;
-        }
+        if (exhausted) break;
       }
-      if (exhausted) break;
     }
     break;
   }

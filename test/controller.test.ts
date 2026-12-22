@@ -28,6 +28,8 @@ const different: TriedInput = { input: snapshot([[2, 1]]), result: "different", 
 const finding: FindingDetails = {
   category: "different-mutation",
   reducedInput: different.input,
+  reducedInputCount: 2,
+  reducedInputs: [different.input, snapshot([[3, 2]])],
   before: { status: "completed", observation: { thenable: false, outcome: { kind: "return", value: 1 }, argumentsAfter: snapshot([[2, 1]]) } },
   after: { status: "completed", observation: { thenable: false, outcome: { kind: "return", value: 1 }, argumentsAfter: snapshot([[1, 2]]) } },
   locallyMinimal: true,
@@ -37,7 +39,7 @@ const progress = (trials: TriedInput[], generatedChecked = trials.length): Worke
   kind: "progress", progress: { phase: "checking", generatedChecked, generatedTotal: 2 }, trials,
 });
 const complete: WorkerUpdate = {
-  kind: "complete", generatedCases: 2, guessedParameters: [], timeoutBudgetExhausted: false, trialGroups: [same.group, { kind: "finding", index: 0 }],
+  kind: "complete", functionName: "firstPriority", generatedCases: 2, guessedParameters: [], timeoutBudgetExhausted: false, trialGroups: [same.group, { kind: "finding", index: 0 }],
   groups: [{ category: "different-mutation", predicate: null, matchingTrials: 0 }],
   findings: [finding, { ...finding, vitest: { kind: "unavailable", message: "Try a stable comparison." } }],
 };
@@ -69,7 +71,7 @@ describe("browser controller", () => {
     request.receive(complete);
     expect(request.stop).toHaveBeenCalledTimes(1);
     expect(controller.getState()).toMatchObject({
-      status: "result", different: 1, selectedFinding: 0, findings: [finding, expect.anything()],
+      status: "result", different: 1, functionName: "firstPriority", selectedFinding: 0, findings: [finding, expect.anything()],
       countSentence: "2 inputs tried, 1 differs. 0 inconclusive. No difference found is not a proof.",
       trials: [same, { ...different, group: { kind: "finding", index: 0 } }],
     });
@@ -83,7 +85,7 @@ describe("browser controller", () => {
     const controller = setup();
     const first = controller.load();
     first.receive(progress([same]));
-    first.receive({ kind: "complete", generatedCases: 1, guessedParameters: [], timeoutBudgetExhausted: false, trialGroups: [same.group], groups: [], findings: [] });
+    first.receive({ kind: "complete", functionName: "shippingTotal", generatedCases: 1, guessedParameters: [], timeoutBudgetExhausted: false, trialGroups: [same.group], groups: [], findings: [] });
     expect(controller.getState()).toMatchObject({
       status: "no-finding", different: 0, countSentence: "1 input tried, 0 differ. 0 inconclusive. No difference found is not a proof.",
     });

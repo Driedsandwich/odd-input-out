@@ -77,8 +77,8 @@ test("loads and computes the first example below a static subfolder, then repeat
   await waitForStatus(/inputs tried, 1 differs/);
   assert.match(await sourceBefore.inputValue(), /shippingTotal/);
   assert.match(await sourceAfter.inputValue(), /shippingTotal/);
-  assert.match(await page.locator("#before-outcome").textContent(), /"kind": "return"/);
-  assert.match(await page.locator("#after-outcome").textContent(), /"kind": "throw"/);
+  assert.equal(await page.locator("#before-outcome").textContent(), "return 0");
+  assert.match(await page.locator("#after-outcome").textContent(), /^throw TypeError\(/);
   const summary = await status.textContent();
   const attempts = await trials.allTextContents();
   assert.equal(attempts.length, Number.parseInt(summary, 10));
@@ -142,7 +142,7 @@ test("reports a one-sided timeout finding, preserves the timed-out input, and su
   await sourceAfter.fill("export default () => { for (;;) {} };");
   await run.press("Enter");
   await waitForStatus(/1 input tried, 1 differs/);
-  assert.match(await page.locator("#after-outcome").textContent(), /"status": "timeout"/);
+  assert.equal(await page.locator("#after-outcome").textContent(), "timed out");
   assert.match(await trials.first().textContent(), /timeout/);
   assert.equal(await cancel.isEnabled(), false);
   await page.getByRole("button", { name: "shipping total", exact: true }).press("Enter");
@@ -165,8 +165,8 @@ test("keeps the subjects in separate workers and displays the differing observat
   await sourceAfter.fill("export function f(xs: number[]) { return xs.last(); }");
   await run.press("Enter");
   await waitForStatus(/inputs tried, [1-9]\d* differ/);
-  assert.match(await page.locator("#before-outcome").textContent(), /"kind": "return"/);
-  assert.match(await page.locator("#after-outcome").textContent(), /"kind": "throw"/);
+  assert.match(await page.locator("#before-outcome").textContent(), /^return /);
+  assert.match(await page.locator("#after-outcome").textContent(), /^throw TypeError\(/);
 });
 
 test("continues past a two-sided timeout and bounds the work for all-timeout input", async () => {
@@ -195,8 +195,8 @@ test("selects a named function and displays inferred inputs and async outcomes",
   await run.press("Enter");
   await waitForStatus(/inputs tried, [1-9]\d* differ/);
   assert.match(await page.locator("#guessed-parameters").textContent(), /x.*number/);
-  assert.match(await page.locator("#before-outcome").textContent(), /"thenable": false/);
-  assert.match(await page.locator("#after-outcome").textContent(), /"thenable": true/);
+  assert.match(await page.locator("#before-outcome").textContent(), /^return /);
+  assert.match(await page.locator("#after-outcome").textContent(), /^fulfilled /);
 });
 
 test("reports an unrecordable return as inconclusive and supports correcting the input", async () => {
@@ -209,6 +209,20 @@ test("reports an unrecordable return as inconclusive and supports correcting the
   await sourceBefore.fill("export default () => 1;");
   await run.press("Enter");
   await waitForStatus(/No difference found\. 1 input tried, 0 differ/);
+});
+
+test("shows one readable merged finding and its reduced input count on the plain page", async () => {
+  await sourceBefore.fill("export function top(xs: number[]): number[] { return xs.sort((a, b) => b - a).slice(0, 2); }");
+  await sourceAfter.fill("export function top(xs: number[]): number[] { return [...xs].sort((a, b) => b - a).slice(0, 2); }");
+  await page.getByLabel("Number of cases", { exact: true }).fill("120");
+  await run.press("Enter");
+  await waitForStatus(/inputs tried, [1-9]\d* differ/);
+  assert.equal(await page.locator("#selected-finding option").count(), 1);
+  assert.match(await page.locator("#selected-finding option").textContent(), /\b\d+ reduced inputs?/);
+  assert.equal(await page.locator("#reduced-input").textContent(), "top([0, 1])");
+  assert.equal(await page.locator("#before-outcome").textContent(), "return [1, 0]");
+  assert.equal(await page.locator("#after-outcome").textContent(), "return [1, 0]");
+  assert.equal(await page.locator("#before-arguments").textContent(), "argument 1 became [1, 0]");
 });
 
 test("makes zero network requests after initial load and has no page errors", () => {

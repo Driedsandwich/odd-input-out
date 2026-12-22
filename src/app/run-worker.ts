@@ -4,7 +4,7 @@ import { runDiff } from "../core/diff.ts";
 import { exportVitest } from "../core/export-vitest.ts";
 import { guessedParameters } from "../core/format.ts";
 import { snapshot } from "../core/snapshot.ts";
-import type { Finding, Trial } from "../core/types.ts";
+import type { MergedFinding, Trial } from "../core/types.ts";
 import { browserEndpoint } from "../runner/browser-endpoint.ts";
 import { workerRunner } from "../runner/worker-runner.ts";
 import type { WorkerUpdate } from "./protocol.ts";
@@ -27,7 +27,7 @@ function prepare(source: string, field: "before" | "after", functionName: string
   }
 }
 
-function details(finding: Finding, exportName: string | null): FindingDetails {
+function details(finding: MergedFinding, exportName: string | null): FindingDetails {
   const vitest: TestExport = finding.category === "timeout"
     ? { kind: "unavailable", message: "A timed-out call cannot be exported as a Vitest regression." }
     : finding.category === "non-deterministic"
@@ -37,6 +37,7 @@ function details(finding: Finding, exportName: string | null): FindingDetails {
         ? "Export the BEFORE function as subjectUnderTest from ./subject.js, or edit the generated test to use your module and export."
         : `The test expects the ${exportName} export from ./subject.js. Adjust the import to match your module.` };
   return { category: finding.category, reducedInput: snapshot(finding.args), before: finding.before,
+    reducedInputCount: finding.reducedInputCount, reducedInputs: finding.reducedInputs.map(snapshot),
     after: finding.after, locallyMinimal: finding.locallyMinimal, vitest };
 }
 
@@ -91,7 +92,7 @@ async function run(input: RunInput) {
       return index === undefined ? { kind: "category", category: trial.category } : { kind: "finding", index };
     });
     const findings = result.findings.map((finding) => details(finding, before.exportName));
-    completion = { kind: "complete", generatedCases: result.generatedCases, trialGroups, findings,
+    completion = { kind: "complete", functionName: before.name, generatedCases: result.generatedCases, trialGroups, findings,
       guessedParameters: guessedParameters(result.parameters), timeoutBudgetExhausted: result.timeoutBudgetExhausted,
       groups: result.groups.map(({ category, predicate, matchingTrials }) => ({ category, predicate, matchingTrials })) };
   } catch (error) {

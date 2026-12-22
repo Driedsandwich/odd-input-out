@@ -114,7 +114,7 @@ export function createController(startRun: StartRun): AppController {
       const different = trials.filter((trial) => trial.result === "different").length;
       const { inconclusive } = state;
       const countSentence = `${trials.length} ${trials.length === 1 ? "input" : "inputs"} tried, ${different} ${different === 1 ? "differs" : "differ"}. ${inconclusive} inconclusive. No difference found is not a proof.`;
-      const finished = { input, trials, groups: update.groups, different, inconclusive, countSentence,
+      const finished = { input, trials, groups: update.groups, different, inconclusive, countSentence, functionName: update.functionName,
         generatedCases: update.generatedCases, guessedParameters: update.guessedParameters,
         timeoutBudgetExhausted: update.timeoutBudgetExhausted };
       publish(update.findings.length

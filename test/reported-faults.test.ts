@@ -121,7 +121,7 @@ it("prints inputs, outcomes, local minimality, and the size of a group without a
     "export const f = (n: number) => n > 10 ** 3 ? 2 : 0;", (cli) => {
       const result = cli();
       expect(result.status).toBe(1);
-      expect(result.stdout).toMatch(/different-return.*arguments \[1001\].*before.*after.*locally minimal/is);
+      expect(result.stdout).toMatch(/different-return.*f\(1001\).*before return 1.*after return 2.*locally minimal/is);
       expect(result.stdout).toMatch(/no separating predicate.*\b\d+ findings?/);
     });
 });

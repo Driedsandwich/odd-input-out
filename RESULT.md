@@ -1,6 +1,100 @@
 # Verification results
 
-## Reproduction and regression coverage
+## This round
+
+The new regression suite ran against the original code before implementation. It produced 15 failures and 6 passes across 21 tests. The browser baseline produced 11 passes and 1 failure after installing Chromium. The new browser check found 15 options where it expected 1. A follow-up decimal test failed with `0.6500000000000001` before extending the decimal search. All 22 focused checks passed after the fixes.
+
+| Item | Original failure | Passing check |
+| --- | --- | --- |
+| Number reduction | Direct `top` probes retained `5e-324` and `7.940933880509067e-24`. The full report also included large-magnitude inputs. | Both direct inputs reduce to `[[0, 1]]`. The full run retains only `[[0, 1]]` and `[[-1, 0]]` as reduced inputs. The follow-up decimal reduces to `[0.7]`. |
+| Merge and preserve independent changes | `top` reported 15 findings and `first-priority` reported 13. Checks for distinct argument writes, thrown messages and classes, result types, and reorder versus overwrite failed. Pagination reduced some observations to a different numeric transition. | Each sort reports 1 finding with 2 reduced inputs. Pagination reports the 7 transition kinds below. Independent writes, throws, and result types remain separate. JSON includes the tagged evidence and its count. |
+| Readable reporting | The CLI printed tagged objects for outcomes and post-call arguments. The nested return test could not find the readable call or values. | The CLI and page show `top([0, 1])`, both returns as `[1, 0]`, and `argument 1 became [1, 0]` for BEFORE. Nested holes, explicit `undefined`, `-0`, `NaN`, and infinity are distinct in text. |
+
+The standalone `top` probe at `Number.MAX_VALUE` already reduced to `1`. The exact NaN, infinity, and signed-zero input checks and both equivalent rewrites also passed on the original code. These cases received no case-specific changes.
+
+## Bundled samples
+
+The default CLI ran all eight samples with seed 0 and a 120-case budget. The pipeline tests also ran each pair with seed 51 and a 90-case budget and checked its documented witness and expected category.
+
+| Sample | Original findings | Final findings | Final representative |
+| --- | ---: | ---: | --- |
+| `shipping-total` | 1 | 1 | `shippingTotal([])`, `one-throws` |
+| `service-fee` | 1 | 1 | `serviceFee(5000)`, `different-return` |
+| `label-initial` | 1 | 1 | `labelInitial("😀")`, `different-return` |
+| `first-priority` | 13 | 1 | `firstPriority([0, -1])`, `different-mutation`, 2 reduced inputs |
+| `round-offset` | 1 | 1 | `roundOffset(-0)`, `negative-zero` |
+| `require-reference` | 1 | 1 | `requireReference("")`, `different-throws` |
+| `active-tags` | 0 | 0 | All evaluated inputs matched |
+| `normalise-label` | 0 | 0 | All evaluated inputs matched |
+
+## Reported pairs at 120 cases
+
+The in-place and copied descending sorts went from 15 findings across 960 tried inputs to 1 finding across 454. The representative is `top([0, 1])` and the count of distinct reduced inputs is 2. The copied and in-place default sorts in `first-priority` went from 971 tried inputs to 498.
+
+The five original pagination witnesses show three transition kinds. `[0, 0]` shows finite to infinite and `[1, 0]` shows infinite to NaN. `[0, NaN]`, `[0, Infinity]`, and `[0, -Infinity]` all show finite to NaN. Other generated inputs had four more transition kinds that the original reducer folded into these cases.
+
+| Final call | BEFORE | AFTER | Category | Distinct reduced inputs |
+| --- | --- | --- | --- | ---: |
+| `pages(0, 0)` | `1` | `-Infinity` | `different-return` | 1 |
+| `pages(1, 0)` | `Infinity` | `NaN` | `nan` | 1 |
+| `pages(0, 1)` | `1` | `0` | `different-return` | 2 |
+| `pages(0, -1)` | `1` | `2` | `different-return` | 1 |
+| `pages(NaN, 0)` | `1` | `NaN` | `nan` | 4 |
+| `pages(0.5, 0)` | `Infinity` | `-Infinity` | `different-return` | 1 |
+| `pages(1, 5e-324)` | `Infinity` | `0` | `different-return` | 1 |
+
+In the last case, replacing the subnormal divisor with zero changes AFTER to NaN. Ordinary simple positive divisors remove the overflow in BEFORE. The witness retains the subnormal.
+
+## Ten new pairs
+
+Each pair ran through generation, comparison, reduction, and grouping at the default budget. Two additional checks kept different error classes with the same message separate and kept an array reorder separate from an overwrite of the same argument.
+
+| Pair | BEFORE → AFTER | Findings | Verified result |
+| --- | --- | ---: | --- |
+| Integer edge | Above `10 ** 3`, return `1` → return `2` | 1 | `[1001]`, `different-return` |
+| Short decimal | Test `0 < x && x < 0.2` → return `false` | 1 | `[0.1]`, `different-return` |
+| NaN input | Test `Number.isNaN(x)` → return `false` | 1 | `[NaN]`, `different-return` |
+| Infinite input | Test `x === Infinity` → return `false` | 1 | `[Infinity]`, `different-return` |
+| Signed-zero input | Test `Object.is(x, -0)` → return `false` | 1 | `[-0]`, `different-return` |
+| Writes different arguments | Return `0` → also append to the selected empty array | 2 | One `different-mutation` for each argument |
+| Throws different messages | Return `0` → throw `RangeError("invalid size")` or `RangeError("invalid total")` | 2 | One `one-throws` for each message |
+| Returns different types | Return `false` → return `1` or `"yes"` | 2 | One `different-return` for each result type |
+| Array sum | Reduce with initial `0` → accumulate with a loop starting at `0` | 0 | All evaluated inputs matched |
+| Tuple selection | Index the tuple → destructure the tuple | 0 | All evaluated inputs matched |
+
+## Existing checks updated in this round
+
+- “prints inputs, outcomes, local minimality, and the size of a group without a predicate” now checks the call `f(1001)` and both readable results.
+- “loads and computes the first example below a static subfolder, then repeats deterministically by keyboard” and “keeps the subjects in separate workers and displays the differing observations” now assert readable return and throw text.
+- “reports a one-sided timeout finding, preserves the timed-out input, and supports a following run” now expects `timed out`. “selects a named function and displays inferred inputs and async outcomes” checks `return` and `fulfilled`.
+- “streams ordered attempts, finalizes groups, and exposes a selected finding in serialisable state” and “publishes no finding and repeats with the exact same request” use the completion payload with the function name. The former also checks that the merged evidence survives serialization.
+
+## Final checks for this round
+
+| Command | Result |
+| --- | --- |
+| `npm run typecheck` | Exit 0, zero diagnostics |
+| `npm test` | Exit 0, 7 files passed, 102 tests passed, 0 failed, 0 skipped |
+| `npm run build` | Exit 0 |
+| `npm run build:app` | Exit 0, with the existing Vite bundle-size warning |
+| `node test/browser-smoke.mjs` | Exit 0, 4 assertions passed, 0 failed |
+| `npm run test:browser` | Exit 0, 12 tests passed, 0 failed, 0 skipped |
+
+The app smoke run observed zero requests after initial load and zero page errors. The generated Vitest regression still passed on BEFORE and failed as expected on AFTER.
+
+## Default-run timing for this round
+
+Five interleaved runs per version used the default seed and budgets. The CLI numbers on Node 22.24.0 include process startup and worker shutdown. Chromium via Playwright 1.66.1 was timed from navigation until the finding appeared.
+
+| Default run | Original median and range | Final median and range |
+| --- | --- | --- |
+| CLI, `shipping-total` | 0.675 s (0.580–0.725 s) | 0.656 s (0.577–0.666 s) |
+| CLI, `top` | 1.038 s (0.985–1.056 s) | 0.783 s (0.727–0.855 s) |
+| Browser, `shipping-total` | 0.356 s (0.330–0.501 s) | 0.325 s (0.322–0.388 s) |
+
+## Previous round
+
+### Reproduction and regression coverage
 
 The regression cases ran against the original code before the fixes. The initial unit run had 20 failures and 3 passes. The three passing controls covered the existing array and string reductions and canonical object snapshots. The original browser build passed its seven existing checks and failed the three new page checks. The two-sided timeout check was rerun against the original build with the corrected case-count label and failed at the expected completion assertion.
 
@@ -19,14 +113,14 @@ The regression cases ran against the original code before the fixes. The initial
 
 The property-order regression checks that an order-only change remains `same`, with one CLI text notice when order differs and zero notices when it matches. The eight bundled samples go through generation, execution and reduction. The tests pin six reduced examples and two runs with no findings.
 
-## Existing checks updated
+### Existing checks updated
 
 - The browser test formerly named “stops a looping function, preserves the timed-out input, and supports a following run” now asserts a one-sided timeout finding, the retained input and recovery.
 - “explains an execution error and supports correcting the input” now uses a module setup failure. A separate browser test covers the old symbol input and its new inconclusive result.
 - The controller tests “streams ordered attempts, finalizes groups, and exposes a selected finding in serialisable state” and “publishes no finding and repeats with the exact same request” now expect the inconclusive count in the summary. The finding fixture uses runner outcomes so a finding can carry a timed-out side.
 - Previously generated Vitest files can still use the two-argument `observe` helper. New exports opt in to asserting the call mode as well.
 
-## Final checks
+### Final checks
 
 | Command | Result |
 | --- | --- |
@@ -39,7 +133,7 @@ The property-order regression checks that an order-only change remains `same`, w
 
 The generated Vitest regression also passed on BEFORE and produced the expected assertion failure on AFTER. The app smoke suite observed zero requests after initial load and zero page errors.
 
-## Default-run timing
+### Default-run timing
 
 Five interleaved runs per version on the bundled shipping sample, using the default seed, case count, deadline and reduction budget. The CLI measurement includes process startup and worker shutdown. The Chromium measurement starts at navigation and ends when the first result appears on the local static build. These timings include worker startup and vary with scheduling.
 
