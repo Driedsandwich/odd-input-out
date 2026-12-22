@@ -64,3 +64,25 @@ it("checks grouping against observed passes and reports when no tested predicate
   expect(group([finding], [{ ...observations, category: "same", args: [3] }], parameter))
     .toMatchObject([{ predicate: null }]);
 });
+
+it.each([
+  ["shipping-total", [[]]],
+  ["service-fee", [5000]],
+  ["label-initial", ["😀"]],
+  ["first-priority", [[0, -1]]],
+  ["round-offset", [-0]],
+  ["require-reference", [""]],
+  ["active-tags", null],
+  ["normalise-label", null],
+] as const)("pins a reduced example from the full diff for %s", async (id, expected) => {
+  const sample = samples.find((item) => item.id === id)!;
+  const report = await diff(sample.before, sample.after, runner, { seed: 51, maxCases: 90 });
+  if (expected === null) {
+    expect(report.findings).toEqual([]);
+    expect(report.trials.every((trial) => trial.category === "same")).toBe(true);
+  } else {
+    expect(report.findings.find((finding) => finding.locallyMinimal)).toMatchObject({
+      category: sample.expected.category, args: expected,
+    });
+  }
+}, 20_000);

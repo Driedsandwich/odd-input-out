@@ -1,8 +1,9 @@
-import type { Category, Observation, Snapshot } from "../core/types.ts";
+import type { Category, FindingCategory, RunResult, Snapshot } from "../core/types.ts";
 
 export interface FormInput {
   before: string;
   after: string;
+  functionName: string;
   seed: string;
   cases: string;
 }
@@ -10,22 +11,23 @@ export interface FormInput {
 export interface RunInput {
   before: string;
   after: string;
+  functionName: string;
   seed: number;
   cases: number;
 }
 
-type Difference = Exclude<Category, "same">;
 export type TrialGroup = { kind: "category"; category: Category } | { kind: "finding"; index: number };
 
 export interface TriedInput {
   readonly input: Snapshot;
-  readonly result: "same" | "different";
+  readonly result: "same" | "different" | "inconclusive";
   readonly category: Category;
+  readonly reason?: string;
   readonly group: TrialGroup;
 }
 
 export interface FindingGroup {
-  readonly category: Difference;
+  readonly category: FindingCategory;
   readonly predicate: string | null;
   readonly matchingTrials: number;
 }
@@ -33,10 +35,10 @@ export interface FindingGroup {
 export type TestExport = { kind: "available"; text: string; message: string } | { kind: "unavailable"; message: string };
 
 export interface FindingDetails {
-  readonly category: Difference;
+  readonly category: FindingCategory;
   readonly reducedInput: Snapshot;
-  readonly before: Observation;
-  readonly after: Observation;
+  readonly before: RunResult;
+  readonly after: RunResult;
   readonly locallyMinimal: boolean;
   readonly vitest: TestExport;
 }
@@ -53,6 +55,7 @@ export type ErrorField = keyof FormInput;
 interface CommonState {
   readonly input: Readonly<FormInput>;
   readonly trials: readonly TriedInput[];
+  readonly inconclusive: number;
 }
 
 interface FinishedState extends CommonState {
@@ -60,6 +63,8 @@ interface FinishedState extends CommonState {
   readonly groups: readonly FindingGroup[];
   readonly different: number;
   readonly countSentence: string;
+  readonly guessedParameters: readonly string[];
+  readonly timeoutBudgetExhausted: boolean;
 }
 
 export type AppState =
@@ -67,5 +72,6 @@ export type AppState =
   | CommonState & { readonly status: "working"; readonly progress: Progress }
   | FinishedState & { readonly status: "result"; readonly findings: readonly FindingDetails[]; readonly selectedFinding: number }
   | FinishedState & { readonly status: "no-finding" }
+  | FinishedState & { readonly status: "inconclusive" }
   | CommonState & { readonly status: "unsupported-input"; readonly field: ErrorField; readonly message: string }
   | CommonState & { readonly status: "error"; readonly code: ErrorCode; readonly message: string };

@@ -47,7 +47,7 @@ function fieldName(name: ts.PropertyName): string {
   throw new Error("Computed property name is outside the supported input types");
 }
 
-export function analyse(source: string): Analysis {
+export function analyse(source: string, functionName?: string): Analysis {
   const file = ts.createSourceFile("function.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const types = new Map<string, LocalType[]>();
   const functions: { fn: Declaration; name: string; exportName: string | null; expression?: ts.Expression }[] = [];
@@ -87,41 +87,62 @@ export function analyse(source: string): Analysis {
     }
     if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
       const expression = unparenthesize(statement.expression);
-      if (ts.isIdentifier(expression)) aliases.set(expression.text, "default");
+      if (ts.isIdentifier(expression)) aliases.set("default", expression.text);
       else addExpression(statement.expression, "default", "default");
     }
     if (ts.isExportDeclaration(statement) && !statement.isTypeOnly &&
         statement.exportClause && ts.isNamedExports(statement.exportClause)) {
       for (const element of statement.exportClause.elements) {
-        if (!element.isTypeOnly) aliases.set((element.propertyName ?? element.name).text, element.name.text);
+        if (!element.isTypeOnly) aliases.set(element.name.text, (element.propertyName ?? element.name).text);
       }
     }
     if (ts.isExpressionStatement(statement)) addExpression(statement.expression, "anonymous", null, true);
   }
 
-  for (const candidate of functions) candidate.exportName ??= aliases.get(candidate.name) ?? null;
-  const exported = functions.filter((candidate) => candidate.exportName !== null);
-  const selected = exported.find((candidate) => candidate.exportName === "default") ??
-    (exported.length === 1 ? exported[0] : functions.length === 1 ? functions[0] : undefined);
-  if (!selected) throw new Error("Expected a default export, one exported function, or one top-level function");
+  const exported = new Map(functions.flatMap((candidate) =>
+    candidate.exportName === null ? [] : [[candidate.exportName, candidate] as const]));
+  for (const [name, local] of aliases) {
+    const candidate = functions.find((entry) => entry.name === local);
+    if (candidate) exported.set(name, { ...candidate, exportName: name });
+  }
+  const distinctExports = new Set([...exported.values()].map((candidate) => candidate.fn));
+  const firstExport = exported.values().next().value;
+  const selected = functionName !== undefined ? exported.get(functionName)
+    : exported.get("default") ?? (distinctExports.size === 1 ? firstExport
+      : functions.length === 1 && exported.size === 0 ? functions[0] : undefined);
+  const available = [...exported.keys()].join(", ") || "(none)";
+  if (!selected) {
+    if (functionName !== undefined) {
+      throw new Error(`No exported function named "${functionName}". Available exports: ${available}.`);
+    }
+    throw new Error(`Expected a default export, one exported function, or one top-level function. Use --function or enter a function name. Available exports: ${available}.`);
+  }
+  const typeParameters = new Set(selected.fn.typeParameters?.map((parameter) => parameter.name.text));
 
-  function members(nodes: ts.NodeArray<ts.TypeElement>, visited: ReadonlySet<string>): Record<string, Slot> {
+  interface TypeContext {
+    guess(whole: boolean): Shape;
+    visited: ReadonlySet<string>;
+    whole: boolean;
+  }
+
+  function members(nodes: ts.NodeArray<ts.TypeElement>, context: TypeContext): Record<string, Slot> {
     const fields: Record<string, Slot> = Object.create(null) as Record<string, Slot>;
     for (const member of nodes) {
       if (!ts.isPropertySignature(member) || !member.type) {
         throw new Error("Object input types must contain typed properties");
       }
-      fields[fieldName(member.name)] = { shape: readType(member.type, visited), optional: Boolean(member.questionToken) };
+      fields[fieldName(member.name)] = { shape: readType(member.type, { ...context, whole: false }), optional: Boolean(member.questionToken) };
     }
     return fields;
   }
 
-  function localType(name: string, visited: ReadonlySet<string>): Shape {
+  function localType(name: string, context: TypeContext): Shape {
+    const { visited } = context;
     const declarations = types.get(name);
     if (!declarations || visited.has(name) || declarations.some((node) => node.typeParameters?.length)) {
       throw new Error("Unsupported, recursive, or unresolved input type: " + name);
     }
-    const path = new Set([...visited, name]);
+    const path = { ...context, visited: new Set([...visited, name]) };
     const first = declarations[0]!;
     if (ts.isTypeAliasDeclaration(first)) return readType(first.type, path);
     const fields: Record<string, Slot> = Object.create(null) as Record<string, Slot>;
@@ -142,7 +163,11 @@ export function analyse(source: string): Analysis {
     return { kind: "object", fields };
   }
 
-  function readType(node: ts.TypeNode, visited: ReadonlySet<string> = new Set()): Shape {
+  function readType(node: ts.TypeNode, context: TypeContext): Shape {
+    if (node.kind === ts.SyntaxKind.AnyKeyword || node.kind === ts.SyntaxKind.UnknownKeyword) {
+      return context.guess(context.whole);
+    }
+    const child = { ...context, whole: false };
     if (node.kind === ts.SyntaxKind.NumberKeyword) return number;
     if (node.kind === ts.SyntaxKind.StringKeyword) return string;
     if (node.kind === ts.SyntaxKind.BooleanKeyword) return boolean;
@@ -151,19 +176,19 @@ export function analyse(source: string): Analysis {
       const value = literal(node.literal);
       if (value) return value;
     }
-    if (ts.isUnionTypeNode(node)) return union(node.types.map((option) => readType(option, visited)));
+    if (ts.isUnionTypeNode(node)) return union(node.types.map((option) => readType(option, context)));
     if (ts.isParenthesizedTypeNode(node) ||
         (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword)) {
-      return readType(node.type, visited);
+      return readType(node.type, context);
     }
-    if (ts.isArrayTypeNode(node)) return { kind: "array", element: readType(node.elementType, visited) };
+    if (ts.isArrayTypeNode(node)) return { kind: "array", element: readType(node.elementType, child) };
     if (ts.isTupleTypeNode(node)) {
       const slots: Slot[] = [];
       let rest: Shape | undefined;
       for (const element of node.elements) {
         const named = ts.isNamedTupleMember(element);
         const slot = named || ts.isOptionalTypeNode(element) || ts.isRestTypeNode(element) ? element.type : element;
-        const shape = readType(slot, visited);
+        const shape = readType(slot, child);
         if (ts.isRestTypeNode(element) || (named && element.dotDotDotToken)) {
           if (shape.kind !== "array" || element !== node.elements.at(-1)) {
             throw new Error("Tuple rest elements must be trailing arrays");
@@ -175,12 +200,16 @@ export function analyse(source: string): Analysis {
       }
       return { kind: "tuple", slots, ...(rest ? { rest } : {}) };
     }
-    if (ts.isTypeLiteralNode(node)) return { kind: "object", fields: members(node.members, visited) };
+    if (ts.isTypeLiteralNode(node)) return { kind: "object", fields: members(node.members, child) };
     if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
       if (node.typeArguments?.length === 1 && ["Array", "ReadonlyArray"].includes(node.typeName.text)) {
-        return { kind: "array", element: readType(node.typeArguments[0]!, visited) };
+        return { kind: "array", element: readType(node.typeArguments[0]!, child) };
       }
-      if (!node.typeArguments?.length) return localType(node.typeName.text, visited);
+      if (!node.typeArguments?.length) {
+        const name = node.typeName.text;
+        if (typeParameters.has(name) && context.visited.size === 0) return context.guess(context.whole);
+        return localType(name, context);
+      }
     }
     throw new Error("Unsupported input type: " + node.getText(file));
   }
@@ -190,15 +219,24 @@ export function analyse(source: string): Analysis {
       throw new Error("Explicit receivers are outside the supported input types");
     }
     const name = ts.isIdentifier(parameter.name) ? parameter.name.text : "arg" + (index + 1);
-    let shape = parameter.type
-      ? readType(parameter.type)
-      : infer(parameter.name, parameter.initializer, selected.fn.body);
-    if (parameter.dotDotDotToken && !parameter.type && shape.kind !== "array" && shape.kind !== "tuple") {
-      shape = { kind: "array", element: fallback };
+    let guessed = false;
+    function guess(whole: boolean) {
+      guessed = true;
+      return whole ? infer(parameter.name, parameter.initializer, selected!.fn.body) : fallback;
+    }
+    let shape: Shape;
+    try {
+      shape = parameter.type ? readType(parameter.type, { guess, visited: new Set(), whole: true }) : guess(true);
+      if (parameter.dotDotDotToken && shape.kind !== "array" && shape.kind !== "tuple") {
+        if (!guessed) throw new Error("Unsupported rest input type. Use an array or tuple.");
+        shape = { kind: "array", element: parameter.type ? shape : fallback };
+      }
+    } catch (error) {
+      throw new Error(`Parameter "${name}". ${error instanceof Error ? error.message : String(error)}`);
     }
     return {
       name, shape, optional: Boolean(parameter.questionToken || parameter.initializer),
-      guessed: !parameter.type, rest: Boolean(parameter.dotDotDotToken),
+      guessed, rest: Boolean(parameter.dotDotDotToken),
     };
   });
 
@@ -272,7 +310,8 @@ function fromEvidence(item: Evidence): Shape {
   if (item.length && !item.element && !item.fields.size && !options.some((option) => option.kind === "string")) {
     options.push(string, { kind: "array", element: fallback });
   }
-  return union(options.length ? options : [fallback]);
+  if (options.every((shape) => shape.kind === "literal" && shape.value == null)) options.push(fallback);
+  return union(options);
 }
 
 function fromInitializer(node: ts.Expression): Shape | undefined {

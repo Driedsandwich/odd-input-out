@@ -14,6 +14,7 @@
       <form id="comparison" novalidate>
         <p><label for="before">Before code</label> <textarea id="before" name="before" spellcheck="false" required></textarea></p>
         <p><label for="after">After code</label> <textarea id="after" name="after" spellcheck="false" required></textarea></p>
+        <p><label for="function-name">Function name (optional)</label> <input id="function-name" name="functionName" type="text"></p>
         <p><label for="seed">Seed</label> <input id="seed" name="seed" type="number" min="0" step="1" required></p>
         <p><label for="cases">Number of cases</label> <input id="cases" name="cases" type="number" min="1" step="1" required></p>
         <button type="submit">Run comparison</button>
@@ -26,12 +27,14 @@
       <section aria-labelledby="results-title">
         <h2 id="results-title">Results</h2>
         <p id="run-status" role="status" aria-atomic="true"></p>
+        <p id="guessed-parameters" hidden></p>
         <section id="finding" aria-labelledby="finding-title" hidden>
           <h3 id="finding-title">Finding details</h3>
           <label for="selected-finding">Finding</label>
           <select id="selected-finding"></select>
           <h4>Reduced input</h4>
           <pre id="reduced-input"></pre>
+          <p id="local-minimality"></p>
           <h4>Before outcome</h4>
           <pre id="before-outcome"></pre>
           <h4>Before arguments after the call</h4>

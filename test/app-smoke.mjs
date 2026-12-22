@@ -137,11 +137,12 @@ test("streams tried inputs during a run and can replace or cancel a running comp
   assert.match(await sourceBefore.inputValue(), /shippingTotal/);
 });
 
-test("stops a looping function, preserves the timed-out input, and supports a following run", async () => {
+test("reports a one-sided timeout finding, preserves the timed-out input, and supports a following run", async () => {
   await sourceBefore.fill("export default () => 1;");
   await sourceAfter.fill("export default () => { for (;;) {} };");
   await run.press("Enter");
-  await waitForStatus(/took too long and was stopped/);
+  await waitForStatus(/1 input tried, 1 differs/);
+  assert.match(await page.locator("#after-outcome").textContent(), /"status": "timeout"/);
   assert.match(await trials.first().textContent(), /timeout/);
   assert.equal(await cancel.isEnabled(), false);
   await page.getByRole("button", { name: "shipping total", exact: true }).press("Enter");
@@ -149,11 +150,62 @@ test("stops a looping function, preserves the timed-out input, and supports a fo
 });
 
 test("explains an execution error and supports correcting the input", async () => {
-  await sourceBefore.fill("export default () => Symbol();");
+  await sourceBefore.fill('throw new Error("setup failed"); export default () => 1;');
   await sourceAfter.fill("export default () => 1;");
   await run.press("Enter");
   await waitForStatus(/could not finish/);
-  assert.match(await status.textContent(), /return or throw values the app can record, then try again/);
+  assert.match(await status.textContent(), /BEFORE runner error: setup failed/);
+  await sourceBefore.fill("export default () => 1;");
+  await run.press("Enter");
+  await waitForStatus(/No difference found\. 1 input tried, 0 differ/);
+});
+
+test("keeps the subjects in separate workers and displays the differing observations", async () => {
+  await sourceBefore.fill("export function f(xs: number[]) { Array.prototype.last = function () { return this.at(-1); }; return xs.last(); }");
+  await sourceAfter.fill("export function f(xs: number[]) { return xs.last(); }");
+  await run.press("Enter");
+  await waitForStatus(/inputs tried, [1-9]\d* differ/);
+  assert.match(await page.locator("#before-outcome").textContent(), /"kind": "return"/);
+  assert.match(await page.locator("#after-outcome").textContent(), /"kind": "throw"/);
+});
+
+test("continues past a two-sided timeout and bounds the work for all-timeout input", async () => {
+  const mix = "export function f(n: number) { if (Object.is(n, 0)) for (;;) {} return n; }";
+  await sourceBefore.fill(mix);
+  await sourceAfter.fill(mix);
+  await page.getByLabel("Number of cases", { exact: true }).fill("4");
+  await run.press("Enter");
+  await waitForStatus(/No difference found\. 4 inputs tried, 0 differ\. 1 inconclusive/);
+  assert.match(await trials.first().textContent(), /both.*timed out/i);
+
+  const loop = "export function f(n: number) { for (;;) {} }";
+  await sourceBefore.fill(loop);
+  await sourceAfter.fill(loop);
+  await page.getByLabel("Number of cases", { exact: true }).fill("40");
+  await run.press("Enter");
+  await waitForStatus(/All inputs tried were inconclusive.*timeout budget/s);
+  assert.equal(await trials.count(), 4);
+});
+
+test("selects a named function and displays inferred inputs and async outcomes", async () => {
+  await sourceBefore.fill("export const f = (x: any) => x + 1; export const g = () => 0;");
+  await sourceAfter.fill("export const f = async (x: any) => x + 1; export const g = () => 0;");
+  await page.getByLabel("Function name").fill("f");
+  await page.getByLabel("Number of cases", { exact: true }).fill("4");
+  await run.press("Enter");
+  await waitForStatus(/inputs tried, [1-9]\d* differ/);
+  assert.match(await page.locator("#guessed-parameters").textContent(), /x.*number/);
+  assert.match(await page.locator("#before-outcome").textContent(), /"thenable": false/);
+  assert.match(await page.locator("#after-outcome").textContent(), /"thenable": true/);
+});
+
+test("reports an unrecordable return as inconclusive and supports correcting the input", async () => {
+  await sourceBefore.fill("export default () => Symbol();");
+  await sourceAfter.fill("export default () => 1;");
+  await page.getByLabel("Function name").fill("");
+  await run.press("Enter");
+  await waitForStatus(/All inputs tried were inconclusive.*1 inconclusive/);
+  assert.match(await trials.first().textContent(), /cannot snapshot.*symbol/i);
   await sourceBefore.fill("export default () => 1;");
   await run.press("Enter");
   await waitForStatus(/No difference found\. 1 input tried, 0 differ/);

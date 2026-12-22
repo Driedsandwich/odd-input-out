@@ -39,6 +39,17 @@ export function validateDeadline(value: number): void {
 }
 
 export function workerRunner(create: () => Endpoint, options: WorkerRunnerOptions): Runner {
+  const before = workerLane(create, options);
+  const after = workerLane(create, options);
+  return {
+    run(program, args, timeout, side = "before") {
+      return (side === "before" ? before : after).run(program, args, timeout);
+    },
+    async close() { await Promise.all([before.close(), after.close()]); },
+  };
+}
+
+function workerLane(create: () => Endpoint, options: WorkerRunnerOptions): Runner {
   const { startupTimeoutMs = 5000, timeoutMs = 100 } = options;
   validateDeadline(startupTimeoutMs);
   validateDeadline(timeoutMs);

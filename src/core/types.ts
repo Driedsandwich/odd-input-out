@@ -44,23 +44,28 @@ export interface Analysis {
 export type Snapshot = null | string | number | boolean | Snapshot[] | { [key: string]: Snapshot };
 
 export interface Observation {
+  /** Whether the invocation returned a thenable before its outcome settled. */
+  thenable: boolean;
   outcome: { kind: "return" | "throw"; value: Snapshot };
   argumentsAfter: Snapshot;
 }
 
 export type RunResult =
-  | { status: "completed"; observation: Observation }
+  | { status: "completed"; observation: Observation; objectOrders?: Record<string, string[]> }
   | { status: "timeout" }
+  | { status: "unrecordable"; reason: string }
   | { status: "error"; message: string };
 
 /** A runner must invoke a fresh evaluation and enforce its own per-call deadline. */
 export interface Runner {
-  run(program: Program, args: readonly Input[], timeoutMs?: number): Promise<RunResult>;
+  run(program: Program, args: readonly Input[], timeoutMs?: number, side?: "before" | "after"): Promise<RunResult>;
   close(): Promise<void>;
 }
 
 export type Category =
   | "same"
+  | "inconclusive"
+  | "different-async"
   | "different-return"
   | "one-throws"
   | "different-throws"
@@ -70,10 +75,16 @@ export type Category =
   | "timeout"
   | "non-deterministic";
 
+export type FindingCategory = Exclude<Category, "same" | "inconclusive">;
+
 export interface Comparison {
   category: Category;
   before: RunResult;
   after: RunResult;
+  /** Explanation for an inconclusive comparison. */
+  reason?: string;
+  /** At least one returned object had a different property order during comparison. */
+  propertyOrderDiffered?: boolean;
   /** Additional observations when repeated executions show instability. */
   repeats?: { before: RunResult; after: RunResult }[];
 }
@@ -83,7 +94,7 @@ export interface Trial extends Comparison {
 }
 
 export interface Finding extends Trial {
-  category: Exclude<Category, "same">;
+  category: FindingCategory;
   /** The generated input that led to this reduced input. */
   originalArgs?: Input[];
   /** False when reduction stopped at its evaluation budget. */

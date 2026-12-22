@@ -1,5 +1,6 @@
 import { createBrowserController, examples, maxCases, maxSeed } from "./browser-controller.ts";
 import type { AppState } from "./browser-controller.ts";
+import type { RunResult } from "../core/types.ts";
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -12,10 +13,11 @@ const { actions } = controller;
 const formFields = {
   before: element<HTMLTextAreaElement>("before"),
   after: element<HTMLTextAreaElement>("after"),
+  functionName: element<HTMLInputElement>("function-name"),
   seed: element<HTMLInputElement>("seed"),
   cases: element<HTMLInputElement>("cases"),
 };
-const fieldNames = ["before", "after", "seed", "cases"] as const;
+const fieldNames = ["before", "after", "functionName", "seed", "cases"] as const;
 formFields.seed.max = String(maxSeed);
 formFields.cases.max = String(maxCases);
 for (const key of fieldNames) {
@@ -41,6 +43,7 @@ for (const { id, label } of examples) {
 }
 
 const status = element("run-status");
+const guesses = element("guessed-parameters");
 const finding = element("finding");
 const selector = element<HTMLSelectElement>("selected-finding");
 const vitest = element<HTMLTextAreaElement>("vitest");
@@ -83,13 +86,27 @@ function runMessage(state: AppState): string {
     case "working": {
       const { phase, generatedChecked, generatedTotal } = state.progress;
       if (phase === "preparing") return "Preparing comparison.";
-      if (phase === "checking") return `Checking generated inputs. ${generatedChecked} of ${generatedTotal} checked.`;
-      return `${phase === "reducing" ? "Reducing findings" : "Grouping findings"}. ${state.trials.length} inputs tried.`;
+      if (phase === "checking") return `Checking generated inputs. ${generatedChecked} of ${generatedTotal} checked. ${state.inconclusive} inconclusive.`;
+      return `${phase === "reducing" ? "Reducing findings" : "Grouping findings"}. ${state.trials.length} inputs tried. ${state.inconclusive} inconclusive.`;
     }
-    case "result": return state.countSentence;
-    case "no-finding": return "No difference found. " + state.countSentence;
+    case "result":
+    case "no-finding":
+    case "inconclusive": {
+      const prefix = state.status === "no-finding" ? "No difference found. "
+        : state.status === "inconclusive" ? "All inputs tried were inconclusive. " : "";
+      const budget = state.timeoutBudgetExhausted ? " The two-sided timeout budget was reached." : "";
+      return prefix + state.countSentence + budget;
+    }
     default: return state.message;
   }
+}
+
+function renderObservation(side: "before" | "after", result: RunResult) {
+  const observation = result.status === "completed" ? result.observation : undefined;
+  element(side + "-outcome").textContent = JSON.stringify(observation
+    ? { ...observation.outcome, thenable: observation.thenable } : result, null, 2);
+  element(side + "-arguments").textContent = observation
+    ? JSON.stringify(observation.argumentsAfter, null, 2) : "Unavailable";
 }
 
 function renderFinding(state: AppState) {
@@ -109,10 +126,9 @@ function renderFinding(state: AppState) {
 
   selector.value = String(result.selectedFinding);
   element("reduced-input").textContent = JSON.stringify(selected.reducedInput, null, 2);
-  element("before-outcome").textContent = JSON.stringify(selected.before.outcome, null, 2);
-  element("before-arguments").textContent = JSON.stringify(selected.before.argumentsAfter, null, 2);
-  element("after-outcome").textContent = JSON.stringify(selected.after.outcome, null, 2);
-  element("after-arguments").textContent = JSON.stringify(selected.after.argumentsAfter, null, 2);
+  element("local-minimality").textContent = selected.locallyMinimal ? "Locally minimal." : "Local minimality unconfirmed.";
+  renderObservation("before", selected.before);
+  renderObservation("after", selected.after);
   element("vitest-instructions").textContent = selected.vitest.message;
   element("test-export").hidden = selected.vitest.kind !== "available";
   vitest.value = selected.vitest.kind === "available" ? selected.vitest.text : "";
@@ -142,7 +158,7 @@ function renderTrials(state: AppState) {
       }
       const code = document.createElement("code");
       code.textContent = JSON.stringify(trial.input);
-      item.append(description + " ", code);
+      item.append(description + " ", code, trial.reason ? " " + trial.reason : "");
       fragment.append(item);
     }
     trialList.append(fragment);
@@ -168,6 +184,9 @@ controller.subscribe((state) => {
   cancel.disabled = state.status !== "working";
   const message = runMessage(state);
   if (status.textContent !== message) status.textContent = message;
+  const types = "guessedParameters" in state ? state.guessedParameters : [];
+  guesses.hidden = types.length === 0;
+  guesses.textContent = types.length ? "Guessed parameter types — " + types.join(", ") : "";
   renderFinding(state);
   renderTrials(state);
 });

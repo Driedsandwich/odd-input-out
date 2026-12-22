@@ -2,12 +2,14 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { diff, exportVitest, snapshot } from "./core/index.ts";
-import type { DiffResult, Trial } from "./core/index.ts";
+import type { DiffResult, RunResult, Trial } from "./core/index.ts";
+import { guessedParameters, inputText } from "./core/format.ts";
 import { createNodeRunner } from "./runner/node.ts";
 
 const usage = `Usage: behavioural-diff BEFORE AFTER [options]
 
   --json                     Print one JSON object
+  --function NAME            Compare this named export in both files
   --seed N                   Unsigned 32-bit seed (default 0)
   --cases N                  Maximum generated inputs (default 120)
   --timeout-ms N             Per-invocation deadline (default 100)
@@ -18,7 +20,7 @@ const usage = `Usage: behavioural-diff BEFORE AFTER [options]
   --subject-export NAME      Callable export used by the test
   --help                     Show command usage
 
-Exit codes: 0 no findings, 1 findings, 2 command or execution error.`;
+Exit codes: 0 no findings, 1 findings, 2 all inputs inconclusive or command or execution error.`;
 
 function integer(name: string, value: string | undefined, min: number, max = Number.MAX_SAFE_INTEGER) {
   if (value === undefined) return undefined;
@@ -29,12 +31,12 @@ function integer(name: string, value: string | undefined, min: number, max = Num
   return number;
 }
 
-function trialJSON(trial: Trial) {
+function trialJSON({ propertyOrderDiffered: _order, ...trial }: Trial) {
   return { ...trial, args: snapshot(trial.args),
     ...("originalArgs" in trial ? { originalArgs: snapshot(trial.originalArgs) } : {}) };
 }
 
-function reportJSON(report: DiffResult) {
+function reportJSON({ propertyOrderDiffered: _order, ...report }: DiffResult) {
   return { ...report, trials: report.trials.map(trialJSON), findings: report.findings.map(trialJSON),
     groups: report.groups.map((group) => ({ ...group, findings: group.findings.map(trialJSON) })) };
 }
@@ -43,6 +45,19 @@ function printJSON(value: unknown) {
   console.log(JSON.stringify(value, (_key, item: unknown) =>
     item === undefined || typeof item === "number" && (!Number.isFinite(item) || Object.is(item, -0))
       ? snapshot(item) : item));
+}
+
+function outcomeText(result: RunResult): string {
+  switch (result.status) {
+    case "completed": {
+      const { outcome, thenable, argumentsAfter } = result.observation;
+      return `${thenable ? outcome.kind === "throw" ? "rejected" : "fulfilled" : outcome.kind} ${JSON.stringify(outcome.value)}`
+        + ` (arguments after call ${JSON.stringify(argumentsAfter)})`;
+    }
+    case "timeout": return "timed out";
+    case "error": return result.message;
+    case "unrecordable": return result.reason;
+  }
 }
 
 async function main(): Promise<number> {
@@ -54,6 +69,7 @@ async function main(): Promise<number> {
       allowPositionals: true,
       options: {
         json: { type: "boolean" },
+        function: { type: "string" },
         help: { type: "boolean", short: "h" },
         seed: { type: "string" },
         cases: { type: "string" },
@@ -79,28 +95,59 @@ async function main(): Promise<number> {
     const [before, after] = await Promise.all(positionals.map((file) => readFile(file, "utf8")));
     const runner = createNodeRunner({ timeoutMs });
     try {
-      const result = await diff(before!, after!, runner, { seed, maxCases, repetitions, maxEvaluations });
+      const result = await diff(before!, after!, runner, {
+        seed, maxCases, repetitions, maxEvaluations,
+        ...(values.function !== undefined ? { functionName: values.function } : {}),
+      });
       let testExport: { status: "written" } | { status: "unavailable"; reason: string } | null = null;
       if (values["export-vitest"]) {
         const finding = result.findings.find((item) => item.category !== "timeout" && item.category !== "non-deterministic");
         const exportName = values["subject-export"] ?? result.before.exportName;
         if (finding && exportName !== null) {
-          await writeFile(values["export-vitest"], exportVitest(finding, {
-            exportName, subjectModule: values["subject-module"] ?? "./subject.js",
-          }), { flag: "wx" });
-          testExport = { status: "written" };
+          try {
+            await writeFile(values["export-vitest"], exportVitest(finding, {
+              exportName, subjectModule: values["subject-module"] ?? "./subject.js",
+            }), { flag: "wx" });
+            testExport = { status: "written" };
+          } catch (error) {
+            const reason = (error as NodeJS.ErrnoException).code === "EEXIST"
+              ? "The file already exists." : error instanceof Error ? error.message : String(error);
+            testExport = { status: "unavailable", reason };
+          }
         } else {
           testExport = { status: "unavailable", reason: finding ? "Specify a callable --subject-export" : "No eligible stable finding" };
         }
       }
-      if (values.json) printJSON({ status: "ok", seed, ...reportJSON(result), testExport });
+      const allInconclusive = result.trials.length > 0 && result.inconclusive === result.trials.length;
+      const message = allInconclusive ? "All inputs were inconclusive." : undefined;
+      if (values.json) printJSON({ status: allInconclusive ? "inconclusive" : "ok", seed,
+        ...reportJSON(result), testExport, ...(message ? { message } : {}) });
       else {
-        console.log(`${result.findings.length} reduced findings from ${result.generatedCases} generated inputs (${result.trials.length} total).`);
-        for (const group of result.groups) console.log(`${group.category} | ${group.predicate ?? "no separating predicate"} | ${group.matchingTrials} matching trials`);
+        console.log(`${result.findings.length} reduced findings from ${result.generatedCases} generated inputs (${result.trials.length} total, ${result.inconclusive} inconclusive).`);
+        const guesses = guessedParameters(result.parameters);
+        if (guesses.length) console.log("Guessed parameter types — " + guesses.join(", "));
+        for (const finding of result.findings) {
+          console.log(`${finding.category} | arguments ${inputText(finding.args)}`);
+          console.log(`  Before ${outcomeText(finding.before)}`);
+          console.log(`  After ${outcomeText(finding.after)}`);
+          console.log(`  Locally minimal | ${finding.locallyMinimal ? "yes" : "no"}`);
+        }
+        for (const group of result.groups) {
+          const count = group.findings.length;
+          const evidence = group.predicate ? `${group.matchingTrials} matching trials` : `${count} ${count === 1 ? "finding" : "findings"}`;
+          console.log(`${group.category} | ${group.predicate ?? "no separating predicate"} | ${evidence}`);
+        }
+        const reasons = new Map<string, number>();
+        for (const { reason } of result.trials) {
+          if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+        }
+        for (const [reason, count] of reasons) console.log(`  ${count} inconclusive | ${reason}`);
+        if (result.propertyOrderDiffered) console.log("Object property order differed and was ignored.");
+        if (message) console.log(message);
         if (testExport?.status === "written") console.log("Vitest regression written.");
-        if (testExport?.status === "unavailable") console.log(testExport.reason);
+        if (testExport?.status === "unavailable") console.log("Vitest test file was not written. " + testExport.reason);
       }
-      return result.findings.length ? 1 : 0;
+      return allInconclusive ? 2 : result.findings.length ? 1 : 0;
     } finally {
       await runner.close();
     }

@@ -5,13 +5,14 @@ import type { WorkerRunnerOptions } from "./worker-runner.ts";
 
 export type { WorkerRunnerOptions } from "./worker-runner.ts";
 
-/** Create a serial runner backed by a Node worker thread. Close it when finished. */
+/** Create a runner with a separate Node worker thread for each side. Close it when finished. */
 export function createNodeRunner(options: WorkerRunnerOptions = {}): Runner {
   return workerRunner(() => {
     const source = new URL(import.meta.url).pathname.endsWith(".ts");
     const worker = new Worker(new URL(source ? "./node-worker.ts" : "./node-worker.js", import.meta.url),
       { execArgv: source ? ["--experimental-strip-types", "--disable-warning=ExperimentalWarning"] : [],
-        resourceLimits: { maxOldGenerationSizeMb: 128 } });
+        resourceLimits: { maxOldGenerationSizeMb: 128 }, stdout: true });
+    worker.stdout.resume();
     return {
       send: (request) => worker.postMessage(request),
       onMessage(listener) {

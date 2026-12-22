@@ -6,7 +6,7 @@ export type { AppState, ErrorCode, ErrorField, FindingDetails, FindingGroup, For
   TriedInput } from "./types.ts";
 
 export const examples = samples.map(({ id }) => ({ id, label: id.replaceAll("-", " ") }));
-const initialInput: FormInput = { before: "", after: "", seed: "0", cases: "40" };
+const initialInput: FormInput = { before: "", after: "", functionName: "", seed: "0", cases: "40" };
 export const maxCases = 1_000;
 export const maxSeed = 0xffffffff;
 
@@ -55,7 +55,7 @@ function inputProblem(input: FormInput): { field: ErrorField; message: string } 
 
 export function createController(startRun: StartRun): AppController {
   const listeners = new Set<Listener>();
-  let state: AppState = { status: "empty", input: initialInput, trials: [], message: initialMessage };
+  let state: AppState = { status: "empty", input: initialInput, trials: [], inconclusive: 0, message: initialMessage };
   let active: ActiveRun | undefined;
 
   function publish(next: AppState) {
@@ -77,7 +77,7 @@ export function createController(startRun: StartRun): AppController {
     stopActive();
     const problem = inputProblem(input);
     if (problem) {
-      publish({ status: "unsupported-input", input, trials: [], ...problem });
+      publish({ status: "unsupported-input", input, trials: [], inconclusive: 0, ...problem });
       return;
     }
 
@@ -86,7 +86,7 @@ export function createController(startRun: StartRun): AppController {
     function fail(code: ErrorCode, message: string) {
       if (active !== request) return;
       stopActive();
-      publish({ status: "error", input, trials: state.trials, code, message });
+      publish({ status: "error", input, trials: state.trials, inconclusive: state.inconclusive, code, message });
     }
     function resetDeadline() {
       clearTimeout(request.deadline);
@@ -96,28 +96,32 @@ export function createController(startRun: StartRun): AppController {
       if (active !== request || state.status !== "working") return;
       if (update.kind === "progress") {
         resetDeadline();
-        publish({ ...state, progress: update.progress, trials: [...state.trials, ...update.trials] });
+        const inconclusive = state.inconclusive + update.trials.filter((trial) => trial.result === "inconclusive").length;
+        publish({ ...state, progress: update.progress, trials: [...state.trials, ...update.trials], inconclusive });
         return;
       }
       stopActive();
       if (update.kind === "error") {
-        publish({ status: "error", input, trials: state.trials, code: update.code, message: update.message });
+        publish({ status: "error", input, trials: state.trials, inconclusive: state.inconclusive, code: update.code, message: update.message });
         return;
       }
       if (update.kind === "unsupported-input") {
-        publish({ status: "unsupported-input", input, trials: state.trials, field: update.field, message: update.message });
+        publish({ status: "unsupported-input", input, trials: state.trials, inconclusive: state.inconclusive, field: update.field, message: update.message });
         return;
       }
 
       const trials = state.trials.map((trial, index) => ({ ...trial, group: update.trialGroups[index] ?? trial.group }));
       const different = trials.filter((trial) => trial.result === "different").length;
-      const countSentence = `${trials.length} ${trials.length === 1 ? "input" : "inputs"} tried, ${different} ${different === 1 ? "differs" : "differ"}. No difference found is not a proof.`;
-      const finished = { input, trials, groups: update.groups, different, countSentence, generatedCases: update.generatedCases };
+      const { inconclusive } = state;
+      const countSentence = `${trials.length} ${trials.length === 1 ? "input" : "inputs"} tried, ${different} ${different === 1 ? "differs" : "differ"}. ${inconclusive} inconclusive. No difference found is not a proof.`;
+      const finished = { input, trials, groups: update.groups, different, inconclusive, countSentence,
+        generatedCases: update.generatedCases, guessedParameters: update.guessedParameters,
+        timeoutBudgetExhausted: update.timeoutBudgetExhausted };
       publish(update.findings.length
         ? { ...finished, status: "result", findings: update.findings, selectedFinding: 0 }
-        : { ...finished, status: "no-finding" });
+        : { ...finished, status: trials.length > 0 && inconclusive === trials.length ? "inconclusive" : "no-finding" });
     }
-    publish({ status: "working", input, trials: [],
+    publish({ status: "working", input, trials: [], inconclusive: 0,
       progress: { phase: "preparing", generatedChecked: 0, generatedTotal: null } });
     if (active !== request) return;
 
@@ -143,7 +147,7 @@ export function createController(startRun: StartRun): AppController {
       edit(field, value) {
         if (state.input[field] === value) return;
         stopActive();
-        publish({ status: "empty", input: { ...state.input, [field]: value }, trials: [], message: "Ready to compare." });
+        publish({ status: "empty", input: { ...state.input, [field]: value }, trials: [], inconclusive: 0, message: "Ready to compare." });
       },
       loadExample(id) {
         const example = samples.find((sample) => sample.id === id);
@@ -153,7 +157,7 @@ export function createController(startRun: StartRun): AppController {
       cancel() {
         if (state.status !== "working") return;
         stopActive();
-        publish({ status: "empty", input: state.input, trials: [], message: "Comparison cancelled. Run again when ready." });
+        publish({ status: "empty", input: state.input, trials: [], inconclusive: 0, message: "Comparison cancelled. Run again when ready." });
       },
       selectFinding(index) {
         if (state.status !== "result" || !state.findings[index] || state.selectedFinding === index) return;
