@@ -1,9 +1,10 @@
 import InvocationWorker from "../runner/browser-worker.ts?worker&inline";
 import { analyse } from "../core/analyse.ts";
+import { changeKey } from "../core/change.ts";
 import { runDiff } from "../core/diff.ts";
 import { exportVitest } from "../core/export-vitest.ts";
 import { guessedParameters } from "../core/format.ts";
-import { snapshot } from "../core/snapshot.ts";
+import { snapshot, snapshotKey } from "../core/snapshot.ts";
 import type { MergedFinding, Trial } from "../core/types.ts";
 import { browserEndpoint } from "../runner/browser-endpoint.ts";
 import { workerRunner } from "../runner/worker-runner.ts";
@@ -41,6 +42,10 @@ function details(finding: MergedFinding, exportName: string | null): FindingDeta
     after: finding.after, locallyMinimal: finding.locallyMinimal, vitest };
 }
 
+function findingKey(trial: Trial): string {
+  return trial.category === "non-deterministic" ? "unstable:" + snapshotKey(trial.args) : changeKey(trial);
+}
+
 async function run(input: RunInput) {
   const functionName = input.functionName.trim() || undefined;
   const before = prepare(input.before, "before", functionName);
@@ -76,7 +81,8 @@ async function run(input: RunInput) {
       onTrial(trial) {
         tried.push(trial);
         const result = trial.category === "same" || trial.category === "inconclusive" ? trial.category : "different";
-        pending.push({ input: snapshot(trial.args), result, category: trial.category,
+        pending.push({ input: snapshot(trial.args), before: trial.before, after: trial.after, result,
+          category: trial.category, findingIndex: null,
           group: { kind: "category", category: trial.category }, ...(trial.reason ? { reason: trial.reason } : {}) });
         if (phase === "checking") generatedChecked++;
         if (tried.length === 1 || pending.length >= 16 || performance.now() - lastUpdate >= 50) flush();
@@ -87,12 +93,15 @@ async function run(input: RunInput) {
         }
       },
     });
+    const byFinding = new Map(result.findings.map((finding, index) => [findingKey(finding), index]));
+    const trialFindings = result.trials.map((trial) =>
+      trial.category === "same" || trial.category === "inconclusive" ? null : byFinding.get(findingKey(trial)) ?? null);
     const trialGroups = result.trials.map((trial): TrialGroup => {
       const index = byGroup.get(trial);
       return index === undefined ? { kind: "category", category: trial.category } : { kind: "finding", index };
     });
     const findings = result.findings.map((finding) => details(finding, before.exportName));
-    completion = { kind: "complete", functionName: before.name, generatedCases: result.generatedCases, trialGroups, findings,
+    completion = { kind: "complete", functionName: before.name, generatedCases: result.generatedCases, trialGroups, trialFindings, findings,
       guessedParameters: guessedParameters(result.parameters), timeoutBudgetExhausted: result.timeoutBudgetExhausted,
       groups: result.groups.map(({ category, predicate, matchingTrials }) => ({ category, predicate, matchingTrials })) };
   } catch (error) {

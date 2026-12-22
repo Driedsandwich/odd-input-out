@@ -21,17 +21,20 @@ function setup() {
   return { ...controller, load, requests };
 }
 
+const before = { status: "completed", observation: { thenable: false,
+  outcome: { kind: "return", value: 1 }, argumentsAfter: snapshot([[2, 1]]) } } as const;
+const after = { ...before, observation: { ...before.observation, argumentsAfter: snapshot([[1, 2]]) } };
 const same: TriedInput = { input: snapshot([NaN, -0, undefined]), result: "same", category: "same",
-  group: { kind: "category", category: "same" } };
+  before, after: before, findingIndex: null, group: { kind: "category", category: "same" } };
 const different: TriedInput = { input: snapshot([[2, 1]]), result: "different", category: "different-mutation",
-  group: { kind: "category", category: "different-mutation" } };
+  before, after, findingIndex: null, group: { kind: "category", category: "different-mutation" } };
 const finding: FindingDetails = {
   category: "different-mutation",
   reducedInput: different.input,
   reducedInputCount: 2,
   reducedInputs: [different.input, snapshot([[3, 2]])],
-  before: { status: "completed", observation: { thenable: false, outcome: { kind: "return", value: 1 }, argumentsAfter: snapshot([[2, 1]]) } },
-  after: { status: "completed", observation: { thenable: false, outcome: { kind: "return", value: 1 }, argumentsAfter: snapshot([[1, 2]]) } },
+  before,
+  after,
   locallyMinimal: true,
   vitest: { kind: "available", text: "test text", message: "Set up the subject export." },
 };
@@ -40,6 +43,7 @@ const progress = (trials: TriedInput[], generatedChecked = trials.length): Worke
 });
 const complete: WorkerUpdate = {
   kind: "complete", functionName: "firstPriority", generatedCases: 2, guessedParameters: [], timeoutBudgetExhausted: false, trialGroups: [same.group, { kind: "finding", index: 0 }],
+  trialFindings: [null, 0],
   groups: [{ category: "different-mutation", predicate: null, matchingTrials: 0 }],
   findings: [finding, { ...finding, vitest: { kind: "unavailable", message: "Try a stable comparison." } }],
 };
@@ -73,7 +77,7 @@ describe("browser controller", () => {
     expect(controller.getState()).toMatchObject({
       status: "result", different: 1, functionName: "firstPriority", selectedFinding: 0, findings: [finding, expect.anything()],
       countSentence: "2 inputs tried, 1 differs. 0 inconclusive. No difference found is not a proof.",
-      trials: [same, { ...different, group: { kind: "finding", index: 0 } }],
+      trials: [same, { ...different, findingIndex: 0, group: { kind: "finding", index: 0 } }],
     });
     expect(JSON.parse(JSON.stringify(controller.getState()))).toEqual(controller.getState());
     controller.actions.selectFinding(1);
@@ -85,7 +89,7 @@ describe("browser controller", () => {
     const controller = setup();
     const first = controller.load();
     first.receive(progress([same]));
-    first.receive({ kind: "complete", functionName: "shippingTotal", generatedCases: 1, guessedParameters: [], timeoutBudgetExhausted: false, trialGroups: [same.group], groups: [], findings: [] });
+    first.receive({ kind: "complete", functionName: "shippingTotal", generatedCases: 1, guessedParameters: [], timeoutBudgetExhausted: false, trialGroups: [same.group], trialFindings: [null], groups: [], findings: [] });
     expect(controller.getState()).toMatchObject({
       status: "no-finding", different: 0, countSentence: "1 input tried, 0 differ. 0 inconclusive. No difference found is not a proof.",
     });

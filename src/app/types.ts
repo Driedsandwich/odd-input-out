@@ -20,10 +20,13 @@ export type TrialGroup = { kind: "category"; category: Category } | { kind: "fin
 
 export interface TriedInput {
   readonly input: Snapshot;
+  readonly before: RunResult;
+  readonly after: RunResult;
   readonly result: "same" | "different" | "inconclusive";
   readonly category: Category;
   readonly reason?: string;
   readonly group: TrialGroup;
+  readonly findingIndex: number | null;
 }
 
 export interface FindingGroup {

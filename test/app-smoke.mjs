@@ -12,13 +12,14 @@ let loaded = false;
 const server = createServer(async (req, res) => {
   if (loaded) lateRequests.push(req.url);
   const name = req.url === folder ? "index.html" : req.url?.slice(folder.length);
-  if (!req.url?.startsWith(folder) || !/^(index\.html|assets\/[\w.-]+\.js)$/.test(name ?? "")) {
+  if (!req.url?.startsWith(folder) || !/^(index\.html|assets\/[\w.-]+\.(?:js|css))$/.test(name ?? "")) {
     res.writeHead(404).end();
     return;
   }
   try {
     const bytes = await readFile(new URL(name, build));
-    res.writeHead(200, { "Content-Type": name.endsWith(".html") ? "text/html" : "text/javascript" }).end(bytes);
+    const contentType = name.endsWith(".html") ? "text/html" : name.endsWith(".css") ? "text/css" : "text/javascript";
+    res.writeHead(200, { "Content-Type": contentType }).end(bytes);
   } catch {
     res.writeHead(404).end();
   }
@@ -54,7 +55,7 @@ before(async () => {
   page.setDefaultTimeout(8_000);
   status = page.locator("#run-status");
   run = page.getByRole("button", { name: "Run comparison" });
-  cancel = page.getByRole("button", { name: "Cancel comparison" });
+  cancel = page.getByRole("button", { name: "Cancel comparison", includeHidden: true });
   sourceBefore = page.getByLabel("Before code");
   sourceAfter = page.getByLabel("After code");
   trials = page.locator("#trials > li");
@@ -71,6 +72,18 @@ after(async () => {
 
 async function waitForStatus(text) {
   await status.filter({ hasText: text }).waitFor();
+}
+
+async function openDetails(id) {
+  const details = page.locator(id);
+  const summary = details.locator("summary");
+  await summary.waitFor();
+  if (await details.getAttribute("open") === null) await summary.press("Enter");
+}
+
+async function chooseExample(name) {
+  await openDetails("#example-picker");
+  await page.getByRole("button", { name, exact: true }).press("Enter");
 }
 
 test("loads and computes the first example below a static subfolder, then repeats deterministically by keyboard", async () => {
@@ -90,11 +103,12 @@ test("loads and computes the first example below a static subfolder, then repeat
 });
 
 test("loads the mutation example in one action and copies and downloads its actual test", async () => {
-  await page.getByRole("button", { name: "first priority", exact: true }).press("Enter");
+  await chooseExample("Priority list order");
   await waitForStatus(/inputs tried, [1-9]\d* differ/);
   assert.equal(await page.locator("#before-outcome").textContent(), await page.locator("#after-outcome").textContent());
   assert.notEqual(await page.locator("#before-arguments").textContent(), await page.locator("#after-arguments").textContent());
   assert.ok(await trials.filter({ hasText: /different mutation \(group/ }).count());
+  await page.getByRole("button", { name: "Export regression test" }).press("Enter");
   const text = await page.getByLabel("Generated Vitest test").inputValue();
   assert.match(text, /firstPriority/);
   await page.getByRole("button", { name: "Copy Vitest test" }).press("Enter");
@@ -108,7 +122,7 @@ test("loads the mutation example in one action and copies and downloads its actu
 });
 
 test("reports no finding and unsupported source and keeps labels connected to their error", async () => {
-  await page.getByRole("button", { name: "normalise label", exact: true }).press("Enter");
+  await chooseExample("Normalising labels");
   await waitForStatus(/No difference found\. .* 0 differ/);
   assert.equal(await page.getByLabel("Finding", { exact: true }).isVisible(), false);
   await sourceBefore.fill("import dep from './dep.js'; export default () => dep;");
@@ -124,6 +138,7 @@ test("streams tried inputs during a run and can replace or cancel a running comp
   await sourceBefore.fill(slow);
   await sourceAfter.fill(slow);
   await run.press("Enter");
+  await openDetails("#trial-section");
   await trials.first().waitFor();
   assert.equal(await cancel.isEnabled(), true);
   await cancel.press("Enter");
@@ -132,7 +147,7 @@ test("streams tried inputs during a run and can replace or cancel a running comp
 
   await run.press("Enter");
   await trials.first().waitFor();
-  await page.getByRole("button", { name: "shipping total", exact: true }).press("Enter");
+  await chooseExample("Empty shopping cart");
   await waitForStatus(/inputs tried, 1 differs/);
   assert.match(await sourceBefore.inputValue(), /shippingTotal/);
 });
@@ -145,7 +160,7 @@ test("reports a one-sided timeout finding, preserves the timed-out input, and su
   assert.equal(await page.locator("#after-outcome").textContent(), "timed out");
   assert.match(await trials.first().textContent(), /timeout/);
   assert.equal(await cancel.isEnabled(), false);
-  await page.getByRole("button", { name: "shipping total", exact: true }).press("Enter");
+  await chooseExample("Empty shopping cart");
   await waitForStatus(/inputs tried, 1 differs/);
 });
 
@@ -173,6 +188,7 @@ test("continues past a two-sided timeout and bounds the work for all-timeout inp
   const mix = "export function f(n: number) { if (Object.is(n, 0)) for (;;) {} return n; }";
   await sourceBefore.fill(mix);
   await sourceAfter.fill(mix);
+  await openDetails("#run-settings");
   await page.getByLabel("Number of cases", { exact: true }).fill("4");
   await run.press("Enter");
   await waitForStatus(/No difference found\. 4 inputs tried, 0 differ\. 1 inconclusive/);
@@ -211,7 +227,7 @@ test("reports an unrecordable return as inconclusive and supports correcting the
   await waitForStatus(/No difference found\. 1 input tried, 0 differ/);
 });
 
-test("shows one readable merged finding and its reduced input count on the plain page", async () => {
+test("shows one readable merged finding and its reduced input count", async () => {
   await sourceBefore.fill("export function top(xs: number[]): number[] { return xs.sort((a, b) => b - a).slice(0, 2); }");
   await sourceAfter.fill("export function top(xs: number[]): number[] { return [...xs].sort((a, b) => b - a).slice(0, 2); }");
   await page.getByLabel("Number of cases", { exact: true }).fill("120");
@@ -223,6 +239,62 @@ test("shows one readable merged finding and its reduced input count on the plain
   assert.equal(await page.locator("#before-outcome").textContent(), "return [1, 0]");
   assert.equal(await page.locator("#after-outcome").textContent(), "return [1, 0]");
   assert.equal(await page.locator("#before-arguments").textContent(), "argument 1 became [1, 0]");
+});
+
+test("marks every input and lets one tab stop inspect actual trials by pointer and keyboard", async () => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await chooseExample("Empty shopping cart");
+  await waitForStatus(/inputs tried, 1 differs/);
+  const field = page.getByRole("group", { name: "Trial field" });
+  const count = Number.parseInt(await status.textContent(), 10);
+  await page.waitForFunction((n) => document.getElementById("trial-plot")?.dataset.visibleTrials === String(n), count);
+  assert.equal(await field.getAttribute("tabindex"), "0");
+  assert.equal(await field.locator("[tabindex]").count(), 0);
+  await field.press("Home");
+  assert.equal(await page.locator("#preview-input").textContent(), "shippingTotal([])");
+  assert.equal(await page.locator("#preview-before").textContent(), "return 0");
+  assert.match(await page.locator("#preview-after").textContent(), /^throw TypeError\(/);
+  await field.press("ArrowRight");
+  assert.match(await page.locator("#preview-label").textContent(), /^Trial 2 · Same result/);
+  assert.equal(await page.locator("#preview-before").textContent(), await page.locator("#preview-after").textContent());
+  assert.match(await page.locator("#plot-announcement").textContent(), /Trial 2.*Before:.*After:/);
+  const columns = Number(await field.getAttribute("data-columns"));
+  const canvas = await field.boundingBox();
+  await field.hover({ position: { x: canvas.width / columns / 2, y: 23 } });
+  assert.equal(await page.locator("#preview-input").textContent(), "shippingTotal([])");
+  await field.press("Enter");
+  assert.match(await page.locator("#connector-line").getAttribute("d"), /^M /);
+});
+
+test("shows the score reorder once and stays in one column at mobile width in forced colors", async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await chooseExample("Top scores");
+  await waitForStatus(/inputs tried, [1-9]\d* differ/);
+  assert.equal(await page.locator("#selected-finding option").count(), 1);
+  assert.equal(await page.locator("#finding-signal").textContent(), "Same return value. An argument changed.");
+  assert.equal(await page.locator("#before-outcome").textContent(), await page.locator("#after-outcome").textContent());
+  assert.match(await page.locator("#before-arguments").textContent(), /stayed/);
+  assert.match(await page.locator("#after-arguments").textContent(), /became/);
+  const field = page.locator("#trial-plot");
+  const [graph, detail] = await Promise.all([field.boundingBox(), page.locator("#finding").boundingBox()]);
+  assert.ok(detail.y >= graph.y + graph.height);
+  assert.equal(detail.x, graph.x);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth));
+  const attempts = await trials.allTextContents();
+  const matches = attempts.filter((text) => text.startsWith("different mutation"));
+  assert.ok(matches.length > 1);
+  assert.match(await page.locator("#finding-count").textContent(), new RegExp("^" + matches.length + " trials"));
+  const tie = attempts.findIndex((text) => text.startsWith("different mutation") && text.endsWith("[[0, -1, 0]]"));
+  assert.ok(tie >= 0);
+  await field.press("Home");
+  for (let index = 0; index < tie; index++) await field.press("ArrowRight");
+  await field.press("Enter");
+  assert.equal(await page.locator("#preview-input").textContent(), "top([0, -1, 0])");
+  assert.equal(await page.locator("#preview-before").textContent(), "return [0, 0]");
+  assert.equal(await page.locator("#preview-after").textContent(), "return [0, 0]\nargument 1 became [0, 0, -1]");
+  assert.equal(await page.locator("#reduced-caption").isVisible(), true);
+  assert.equal(await field.evaluate((canvas) => getComputedStyle(canvas).outlineStyle), "solid");
 });
 
 test("makes zero network requests after initial load and has no page errors", () => {

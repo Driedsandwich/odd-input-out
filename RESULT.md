@@ -1,6 +1,34 @@
 # Verification results
 
-## This round
+## Odd Input Out interface
+
+| Check | Passed | Failed |
+| --- | ---: | ---: |
+| Strict typecheck | 1 | 0 |
+| Unit tests across 7 suites | 102 | 0 |
+| TypeScript build | 1 | 0 |
+| Production browser build | 1 | 0 |
+| Browser app tests | 14 | 0 |
+| Browser runner smoke assertions | 4 | 0 |
+
+All checks ran with Node.js 22.22.2. The production build emitted a chunk-size warning for the bundled browser script. The browser app test recorded zero requests after initial load and zero page errors.
+
+The first example tried 40 inputs and found one difference. With an empty cart, Before returned `0` and After threw `TypeError`. The observed reveal went from one painted mark to all 40 in 1.44 seconds. The browser tests also checked reduced motion, forced colours, keyboard and pointer inspection, and the one-column layout at 390 px.
+
+The Top scores capture shows a selected trial, `top([0, -1, 0])`, where both versions returned `[0, 0]` and After reordered the caller’s list to `[0, 0, -1]`. The panel shows the reduced representative and the 35 trials grouped into that finding.
+
+### Screenshot review
+
+The first captures had a long error wrapped into a narrow column, source code below the 720 px frame, and a connector sharing the mobile help area. I gave the error class and message separate type treatments, tightened the toolbar and result panel, and routed the mobile line along a dedicated gutter. A second capture showed that the selected score trial needed a label to distinguish it from the panel’s reduced input. The final captures include that label and the code in the interaction view.
+
+| Capture | Dimensions |
+| --- | --- |
+| [First view](shots/first-view-1280x720.png) | 1280 × 720 |
+| [Full desktop page](shots/full-page-1280.png) | 1280 × 876 |
+| [Full mobile page](shots/mobile-390.png) | 390 × 1562 |
+| [Top scores interaction](shots/top-scores-interaction.png) | 1280 × 900 |
+
+## Earlier engine verification
 
 The new regression suite ran against the original code before implementation. It produced 15 failures and 6 passes across 21 tests. The browser baseline produced 11 passes and 1 failure after installing Chromium. The new browser check found 15 options where it expected 1. A follow-up decimal test failed with `0.6500000000000001` before extending the decimal search. All 22 focused checks passed after the fixes.
 

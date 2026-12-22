@@ -5,7 +5,16 @@ import type { AppState, ErrorCode, ErrorField, FormInput, RunInput } from "./typ
 export type { AppState, ErrorCode, ErrorField, FindingDetails, FindingGroup, FormInput, Progress, TrialGroup,
   TriedInput } from "./types.ts";
 
-export const examples = samples.map(({ id }) => ({ id, label: id.replaceAll("-", " ") }));
+const browserSamples = [...samples, {
+  id: "top-scores",
+  before: `export function top(scores: [number, number, number]): number[] {
+  return [...scores].sort((a, b) => b - a).slice(0, 2);
+}`,
+  after: `export function top(scores: [number, number, number]): number[] {
+  return scores.sort((a, b) => b - a).slice(0, 2);
+}`,
+}];
+export const examples = browserSamples.map(({ id }) => ({ id, label: id.replaceAll("-", " ") }));
 const initialInput: FormInput = { before: "", after: "", functionName: "", seed: "0", cases: "40" };
 export const maxCases = 1_000;
 export const maxSeed = 0xffffffff;
@@ -110,7 +119,8 @@ export function createController(startRun: StartRun): AppController {
         return;
       }
 
-      const trials = state.trials.map((trial, index) => ({ ...trial, group: update.trialGroups[index] ?? trial.group }));
+      const trials = state.trials.map((trial, index) => ({ ...trial, group: update.trialGroups[index] ?? trial.group,
+        findingIndex: update.trialFindings[index] ?? null }));
       const different = trials.filter((trial) => trial.result === "different").length;
       const { inconclusive } = state;
       const countSentence = `${trials.length} ${trials.length === 1 ? "input" : "inputs"} tried, ${different} ${different === 1 ? "differs" : "differ"}. ${inconclusive} inconclusive. No difference found is not a proof.`;
@@ -150,7 +160,7 @@ export function createController(startRun: StartRun): AppController {
         publish({ status: "empty", input: { ...state.input, [field]: value }, trials: [], inconclusive: 0, message: "Ready to compare." });
       },
       loadExample(id) {
-        const example = samples.find((sample) => sample.id === id);
+        const example = browserSamples.find((sample) => sample.id === id);
         if (example) run({ ...initialInput, before: example.before, after: example.after });
       },
       run: () => run(state.input),
