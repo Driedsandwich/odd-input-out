@@ -358,7 +358,7 @@ controller.subscribe((state) => {
   triedCount.textContent = number.format(tried);
   triedLabel.textContent = tried === 1 ? "input tried" : "inputs tried";
   differenceCount.textContent = number.format(different);
-  differenceLabel.textContent = different === 1 ? "differs" : "differ";
+  differenceLabel.textContent = different === 1 ? "gives a different result" : "give different results";
   differenceCount.parentElement?.classList.toggle("has-difference", different > 0);
   element("plot-title").textContent = "functionName" in state ? state.functionName : "Tried inputs";
   const types = "guessedParameters" in state ? state.guessedParameters : [];
