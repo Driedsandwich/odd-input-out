@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+    <link rel="icon" href="data:,">
+    <title>Odd Input Out</title>
+    <meta name="description" content="Paste a JavaScript or TypeScript function before and after an edit. Odd Input Out looks for an input where the two versions behave differently.">
+    <meta property="og:title" content="Odd Input Out">
+    <meta property="og:description" content="Paste a JavaScript or TypeScript function before and after an edit. Odd Input Out looks for an input where the two versions behave differently.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://driedsandwich.github.io/odd-input-out/">
+    <meta property="og:image" content="https://driedsandwich.github.io/odd-input-out/share.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="module" crossorigin src="./assets/index-NpgUimqn.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Qph_AyQ1.css">
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="shell masthead-inner">
+        <div class="identity">
+          <h1>Odd Input Out</h1>
+          <p>Compare how two versions of a function behave.</p>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <div class="toolbar">
+        <details class="example-picker" id="example-picker">
+          <summary><span class="example-label">Example</span> <span id="example-name">Choose an example</span></summary>
+          <ul id="examples"></ul>
+        </details>
+        <div class="run-actions">
+          <button class="button primary run-button" form="comparison" type="submit">Run comparison</button>
+          <button class="button" id="cancel" type="button" disabled>Cancel comparison</button>
+        </div>
+      </div>
+      <section aria-label="Comparison results">
+        <div class="results-meta">
+          <div class="counts" id="counts" aria-hidden="true" hidden>
+            <div class="count"><span id="tried-count"></span> <span id="tried-label">inputs tried</span></div>
+            <div class="count differences"><span id="difference-count"></span> <span id="difference-label">differ</span></div>
+          </div>
+          <p id="run-status" role="status" aria-atomic="true"></p>
+        </div>
+        <p id="guessed-parameters" hidden></p>
+        <div class="result-layout" id="result-layout">
+          <section id="plot-section" class="plot-section" aria-labelledby="plot-title" hidden>
+            <div class="plot-header">
+              <h2 id="plot-title">Tried inputs</h2>
+              <ul class="legend" aria-label="Trial marks">
+                <li><span class="mark same"></span>Same result</li>
+                <li><span class="mark different"></span>Different result</li>
+                <li><span class="mark inconclusive"></span>Inconclusive</li>
+              </ul>
+            </div>
+            <canvas id="trial-plot" tabindex="0" role="group" aria-label="Trial field" aria-describedby="plot-help"></canvas>
+            <p id="plot-note" hidden></p>
+            <p id="plot-help">Point to a dot or use arrow keys to see its input. Press Enter on a red diamond to open its finding.</p>
+            <div id="trial-preview" class="trial-preview" hidden>
+              <p id="preview-label"></p>
+              <code id="preview-input"></code>
+              <dl>
+                <div><dt>Before</dt><dd id="preview-before"></dd></div>
+                <div><dt>After</dt><dd id="preview-after"></dd></div>
+              </dl>
+            </div>
+            <p id="plot-announcement" class="visually-hidden" role="status" aria-atomic="true"></p>
+          </section>
+          <section id="finding" class="finding" aria-labelledby="finding-title" hidden>
+            <h2 id="finding-title">Input where they differ</h2>
+            <p id="reduced-caption" hidden>Reduced input for this finding</p>
+            <pre id="reduced-input"></pre>
+            <p id="finding-signal" class="finding-signal"></p>
+            <div class="outcomes">
+              <div>
+                <h3>Before</h3>
+                <pre id="before-outcome"></pre>
+              </div>
+              <div>
+                <h3>After</h3>
+                <pre id="after-outcome"></pre>
+              </div>
+            </div>
+            <div class="argument-comparison" id="argument-comparison" hidden>
+              <h3>Arguments after the call</h3>
+              <div class="outcomes">
+                <div><h4>Before</h4><pre id="before-arguments"></pre></div>
+                <div><h4>After</h4><pre id="after-arguments"></pre></div>
+              </div>
+            </div>
+            <div class="finding-footer">
+              <div id="finding-choice">
+                <label for="selected-finding">Finding</label>
+                <select id="selected-finding"></select>
+              </div>
+              <p id="finding-count"></p>
+              <button id="open-export" class="button" type="button" aria-controls="export-panel" aria-expanded="false">Export regression test</button>
+              <p id="local-minimality"></p>
+            </div>
+            <div id="export-panel" hidden>
+              <p id="vitest-instructions"></p>
+              <div id="test-export">
+                <label for="vitest">Generated Vitest test</label>
+                <textarea id="vitest" readonly spellcheck="false" aria-describedby="vitest-instructions"></textarea>
+                <div class="run-actions">
+                  <button class="button" id="copy" type="button">Copy Vitest test</button>
+                  <button class="button" id="download" type="button">Download Vitest test</button>
+                </div>
+              </div>
+              <p id="export-status" role="status"></p>
+            </div>
+          </section>
+          <svg id="connector" aria-hidden="true" focusable="false"><path id="connector-line"></path></svg>
+        </div>
+      </section>
+      <form id="comparison" novalidate>
+        <div class="source-header">
+          <div>
+            <h2>Function code</h2>
+            <p>Nothing is uploaded. Run only code you trust.</p>
+          </div>
+          <details id="run-settings" class="run-settings">
+            <summary>Run settings</summary>
+            <div class="settings-fields">
+              <div><label for="function-name">Function name (optional)</label><input id="function-name" name="functionName" type="text"></div>
+              <div><label for="seed">Seed</label><input id="seed" name="seed" type="number" min="0" step="1" required></div>
+              <div><label for="cases">Number of cases</label><input id="cases" name="cases" type="number" min="1" step="1" required></div>
+            </div>
+          </details>
+        </div>
+        <div class="source-pair">
+          <div class="editor">
+            <div class="editor-heading">
+              <label for="before">Before code</label>
+              <span class="source-changes" id="before-changes" hidden></span>
+            </div>
+            <div class="editor-body">
+              <pre class="source-highlight" id="before-highlight" aria-hidden="true"></pre>
+              <textarea id="before" name="before" spellcheck="false" required></textarea>
+            </div>
+          </div>
+          <div class="editor">
+            <div class="editor-heading">
+              <label for="after">After code</label>
+              <span class="source-changes" id="after-changes" hidden></span>
+            </div>
+            <div class="editor-body">
+              <pre class="source-highlight" id="after-highlight" aria-hidden="true"></pre>
+              <textarea id="after" name="after" spellcheck="false" required></textarea>
+            </div>
+          </div>
+        </div>
+      </form>
+      <details id="trial-section" class="utility" hidden>
+        <summary>Tried inputs list</summary>
+        <ol id="trials"></ol>
+      </details>
+    </main>
+  </body>
+</html>
