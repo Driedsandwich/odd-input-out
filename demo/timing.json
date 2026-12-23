@@ -177,9 +177,9 @@
  {
   "id": "S06",
   "title": "No finding is not a proof",
-  "voice": 11.84,
-  "seconds": 13.24,
-  "text": "Two of the nine sample pairs are rewrites that change nothing. This is one, and this is the other. It stays quiet on both. That only means none of the inputs it tried showed a difference.",
+  "voice": 12.67,
+  "seconds": 14.07,
+  "text": "Two of the nine sample pairs are rewrites that change nothing. This is one, and it stays quiet. This is the other, and it stays quiet too. That only means none of the inputs it tried showed a difference.",
   "sentences": [
    {
     "text": "Two of the nine sample pairs are rewrites that change nothing.",
@@ -187,19 +187,19 @@
     "t1": 3.54
    },
    {
-    "text": "This is one, and this is the other.",
+    "text": "This is one, and it stays quiet.",
     "t0": 3.86,
-    "t1": 5.91
+    "t1": 5.82
    },
    {
-    "text": "It stays quiet on both.",
-    "t0": 6.23,
-    "t1": 7.74
+    "text": "This is the other, and it stays quiet too.",
+    "t0": 6.14,
+    "t1": 8.58
    },
    {
     "text": "That only means none of the inputs it tried showed a difference.",
-    "t0": 8.06,
-    "t1": 11.52
+    "t0": 8.9,
+    "t1": 12.35
    }
   ]
  },

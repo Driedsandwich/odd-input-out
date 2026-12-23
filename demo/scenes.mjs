@@ -83,6 +83,9 @@ export default {
     await at(6);
     await a.unmark();
     await a.unzoom();
+    await a.scroll('#comparison', 330);
+    await at(6, 2.9);
+    await a.top();
   },
   async S05(a, scene) {
     const at = cues(a, scene);
@@ -99,10 +102,14 @@ export default {
     await a.app();
     await a.top();
     await pick(a, 'Active tags');
-    await at(1, 1.0);
-    await pick(a, 'Normalising');
+    await a.scroll('#comparison', 330);
+    await at(2, -0.1);
+    // Switch in place, so the second pair appears with its sentence.
+    await a.page.locator('#examples button', { hasText: 'Normalising' }).first().evaluate(node => node.click());
+    await a.page.getByText('normaliseLabel').first().waitFor({ state: 'attached', timeout: 2000 });
   },
   async S07(a) {
+    await a.top();
     await pick(a, 'Empty shopping cart');
     await a.scroll('#comparison', 20);
     await a.zoom('#comparison h2', 1.7);

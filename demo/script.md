@@ -67,7 +67,7 @@
 ## S06: No finding is not a proof
 - Seconds: 20
 - Narration:
-  Two of the nine sample pairs are rewrites that change nothing. This is one, and this is the other. It stays quiet on both. That only means none of the inputs it tried showed a difference.
+  Two of the nine sample pairs are rewrites that change nothing. This is one, and it stays quiet. This is the other, and it stays quiet too. That only means none of the inputs it tried showed a difference.
 - On-screen text:
   9 sample pairs / 7 differ / 2 with no finding
 - Sources:
