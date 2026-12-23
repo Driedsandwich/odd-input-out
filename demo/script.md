@@ -7,7 +7,7 @@
 ## S01: The same empty cart gives two different results
 - Seconds: 14
 - Narration:
-  An empty shopping cart. The old function returns zero. The tidied one throws an error. This page found that input by itself.
+  An empty shopping cart. The old function returns zero. The edited one throws an error. This tool found that input on its own.
 - On-screen text:
   [] / Before: 0 / After: throws
 - Sources:
@@ -31,7 +31,7 @@
 ## S03: Each dot is one input that was run
 - Seconds: 27
 - Narration:
-  I paste both versions and press compare. Each dot is one input, run through both. The tool guesses what the arguments look like, takes constants from the code, and tries values around them. Then it cuts a difference down to a small case.
+  I paste both versions and press compare. Each dot is one input, run through both. The tool guesses what the arguments look like, takes constants from the code, and tries values around them. Then it shrinks the input to a small case.
 - On-screen text:
   5000 → 4999, 5000, 5001
 - Sources:
@@ -43,7 +43,7 @@
 ## S04: Equal answers can still hide a change
 - Seconds: 27
 - Narration:
-  This pair returns the same two top scores. Look at the list that was passed in. Before, it stays as it was. After, it comes back in a different order. Any code that uses the list later gets the new order.
+  This pair returns the same top two scores. Look at the list that was passed in. Before, it stays as it was. After, it comes back in a different order. Any code that uses the list later gets the new order.
 - On-screen text:
   Same return value. Argument 1: [0, 1, 0] → [1, 0, 0]
 - Sources:

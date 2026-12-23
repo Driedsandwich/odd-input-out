@@ -2,9 +2,9 @@
  {
   "id": "S01",
   "title": "The same empty cart gives two different results",
-  "voice": 9.02,
-  "seconds": 10.42,
-  "text": "An empty shopping cart. The old function returns zero. The tidied one throws an error. This page found that input by itself.",
+  "voice": 8.83,
+  "seconds": 10.23,
+  "text": "An empty shopping cart. The old function returns zero. The edited one throws an error. This tool found that input on its own.",
   "sentences": [
    {
     "text": "An empty shopping cart.",
@@ -17,14 +17,14 @@
     "t1": 3.88
    },
    {
-    "text": "The tidied one throws an error.",
+    "text": "The edited one throws an error.",
     "t0": 4.2,
-    "t1": 6.14
+    "t1": 6.1
    },
    {
-    "text": "This page found that input by itself.",
-    "t0": 6.46,
-    "t1": 8.7
+    "text": "This tool found that input on its own.",
+    "t0": 6.42,
+    "t1": 8.51
    }
   ]
  },
@@ -55,9 +55,9 @@
  {
   "id": "S03",
   "title": "Each dot is one input that was run",
-  "voice": 14.57,
-  "seconds": 15.97,
-  "text": "I paste both versions and press compare. Each dot is one input, run through both. The tool guesses what the arguments look like, takes constants from the code, and tries values around them. Then it cuts a difference down to a small case.",
+  "voice": 14.46,
+  "seconds": 15.86,
+  "text": "I paste both versions and press compare. Each dot is one input, run through both. The tool guesses what the arguments look like, takes constants from the code, and tries values around them. Then it shrinks the input to a small case.",
   "sentences": [
    {
     "text": "I paste both versions and press compare.",
@@ -75,43 +75,43 @@
     "t1": 11.73
    },
    {
-    "text": "Then it cuts a difference down to a small case.",
+    "text": "Then it shrinks the input to a small case.",
     "t0": 12.05,
-    "t1": 14.25
+    "t1": 14.14
    }
   ]
  },
  {
   "id": "S04",
   "title": "Equal answers can still hide a change",
-  "voice": 13.4,
-  "seconds": 14.8,
-  "text": "This pair returns the same two top scores. Look at the list that was passed in. Before, it stays as it was. After, it comes back in a different order. Any code that uses the list later gets the new order.",
+  "voice": 13.35,
+  "seconds": 14.75,
+  "text": "This pair returns the same top two scores. Look at the list that was passed in. Before, it stays as it was. After, it comes back in a different order. Any code that uses the list later gets the new order.",
   "sentences": [
    {
-    "text": "This pair returns the same two top scores.",
+    "text": "This pair returns the same top two scores.",
     "t0": 0.0,
-    "t1": 2.52
+    "t1": 2.47
    },
    {
     "text": "Look at the list that was passed in.",
-    "t0": 2.84,
-    "t1": 4.71
+    "t0": 2.79,
+    "t1": 4.67
    },
    {
     "text": "Before, it stays as it was.",
-    "t0": 5.03,
-    "t1": 6.89
+    "t0": 4.99,
+    "t1": 6.85
    },
    {
     "text": "After, it comes back in a different order.",
-    "t0": 7.21,
-    "t1": 9.6
+    "t0": 7.17,
+    "t1": 9.56
    },
    {
     "text": "Any code that uses the list later gets the new order.",
-    "t0": 9.92,
-    "t1": 13.08
+    "t0": 9.88,
+    "t1": 13.03
    }
   ]
  },
