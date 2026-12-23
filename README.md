@@ -1,5 +1,11 @@
 # Odd Input Out
 
+Find the input where a harmless-looking rewrite behaves differently.
+
+**Try it in your browser: https://driedsandwich.github.io/odd-input-out/** (no account, nothing to install)
+
+Built during GenHacks 2026.
+
 Compare two versions of a self-contained JavaScript or TypeScript function on generated inputs. The engine reports observed differences, reduces counterexamples, and can write a Vitest regression asserting the BEFORE behaviour. Analysis, execution, and reporting run locally.
 
 ## Browser app
