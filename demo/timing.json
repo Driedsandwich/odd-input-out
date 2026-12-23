@@ -65,9 +65,9 @@
  {
   "id": "S03",
   "title": "Each dot is one input that was run",
-  "voice": 18.41,
-  "seconds": 19.81,
-  "text": "I pick a sample pair. I can also paste my own. This edit adds one equals sign. Each dot is one input, run through both versions. The tool takes constants from the code, here five thousand, and tries values around them. Only five thousand itself gives a different answer.",
+  "voice": 19.52,
+  "seconds": 20.92,
+  "text": "I pick a sample pair. I can also paste my own. This edit changes less than to less than or equal. Each dot is one input, run through both versions. The tool takes constants from the code, here five thousand, and tries values around them. Only five thousand itself gives a different answer.",
   "sentences": [
    {
     "text": "I pick a sample pair.",
@@ -80,24 +80,24 @@
     "t1": 3.37
    },
    {
-    "text": "This edit adds one equals sign.",
+    "text": "This edit changes less than to less than or equal.",
     "t0": 3.69,
-    "t1": 5.72
+    "t1": 6.83
    },
    {
     "text": "Each dot is one input, run through both versions.",
-    "t0": 6.04,
-    "t1": 9.13
+    "t0": 7.15,
+    "t1": 10.24
    },
    {
     "text": "The tool takes constants from the code, here five thousand, and tries values around them.",
-    "t0": 9.45,
-    "t1": 14.74
+    "t0": 10.56,
+    "t1": 15.85
    },
    {
     "text": "Only five thousand itself gives a different answer.",
-    "t0": 15.06,
-    "t1": 18.09
+    "t0": 16.17,
+    "t1": 19.2
    }
   ]
  },
@@ -177,29 +177,29 @@
  {
   "id": "S06",
   "title": "No finding is not a proof",
-  "voice": 12.67,
-  "seconds": 14.07,
-  "text": "Two of the nine sample pairs are rewrites that change nothing. This is one, and it stays quiet. This is the other, and it stays quiet too. That only means none of the inputs it tried showed a difference.",
+  "voice": 12.86,
+  "seconds": 14.26,
+  "text": "Two of the nine sample pairs are rewrites meant to change nothing. This is one, and it stays quiet. This is the other, and it stays quiet too. That only means none of the inputs it tried showed a difference.",
   "sentences": [
    {
-    "text": "Two of the nine sample pairs are rewrites that change nothing.",
+    "text": "Two of the nine sample pairs are rewrites meant to change nothing.",
     "t0": 0.0,
-    "t1": 3.54
+    "t1": 3.73
    },
    {
     "text": "This is one, and it stays quiet.",
-    "t0": 3.86,
-    "t1": 5.82
+    "t0": 4.05,
+    "t1": 6.02
    },
    {
     "text": "This is the other, and it stays quiet too.",
-    "t0": 6.14,
-    "t1": 8.58
+    "t0": 6.34,
+    "t1": 8.77
    },
    {
     "text": "That only means none of the inputs it tried showed a difference.",
-    "t0": 8.9,
-    "t1": 12.35
+    "t0": 9.09,
+    "t1": 12.54
    }
   ]
  },

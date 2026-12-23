@@ -31,7 +31,7 @@
 ## S03: Each dot is one input that was run
 - Seconds: 27
 - Narration:
-  I pick a sample pair. I can also paste my own. This edit adds one equals sign. Each dot is one input, run through both versions. The tool takes constants from the code, here five thousand, and tries values around them. Only five thousand itself gives a different answer.
+  I pick a sample pair. I can also paste my own. This edit changes less than to less than or equal. Each dot is one input, run through both versions. The tool takes constants from the code, here five thousand, and tries values around them. Only five thousand itself gives a different answer.
 - On-screen text:
   4999 same / 5000 different / 5001 same
 - Sources:
@@ -67,7 +67,7 @@
 ## S06: No finding is not a proof
 - Seconds: 20
 - Narration:
-  Two of the nine sample pairs are rewrites that change nothing. This is one, and it stays quiet. This is the other, and it stays quiet too. That only means none of the inputs it tried showed a difference.
+  Two of the nine sample pairs are rewrites meant to change nothing. This is one, and it stays quiet. This is the other, and it stays quiet too. That only means none of the inputs it tried showed a difference.
 - On-screen text:
   9 sample pairs / 7 differ / 2 with no finding
 - Sources:
