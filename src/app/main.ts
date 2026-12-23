@@ -4,6 +4,7 @@ import type { AppState } from "./browser-controller.ts";
 import { argumentChangesText, callText, outcomeText, reducedInputCountText, snapshotText } from "../core/format.ts";
 import { snapshotEntries, snapshotRecord } from "../core/snapshot.ts";
 import type { FindingCategory, RunResult, Snapshot } from "../core/types.ts";
+import { createSourceHighlights } from "./source-highlights.ts";
 import { createTrialField } from "./trial-field.ts";
 
 function element<T extends Element = HTMLElement>(id: string): T {
@@ -23,6 +24,11 @@ const formFields = {
   cases: element<HTMLInputElement>("cases"),
 };
 const fieldNames = ["before", "after", "functionName", "seed", "cases"] as const;
+function editor(side: "before" | "after") {
+  return { field: formFields[side], highlight: element<HTMLPreElement>(`${side}-highlight`),
+    label: element(`${side}-changes`) };
+}
+const renderSourceHighlights = createSourceHighlights(editor("before"), editor("after"));
 formFields.seed.max = String(maxSeed);
 formFields.cases.max = String(maxCases);
 for (const key of fieldNames) {
@@ -100,7 +106,7 @@ const finding = element("finding");
 const selector = element<HTMLSelectElement>("selected-finding");
 const settings = element<HTMLDetailsElement>("run-settings");
 const vitest = element<HTMLTextAreaElement>("vitest");
-const exportPanel = element<HTMLDetailsElement>("export-panel");
+const exportPanel = element("export-panel");
 const openExport = element<HTMLButtonElement>("open-export");
 const exportStatus = element("export-status");
 const trialSection = element<HTMLDetailsElement>("trial-section");
@@ -135,8 +141,8 @@ const renderField = createTrialField({
 
 selector.addEventListener("change", () => actions.selectFinding(Number(selector.value)));
 openExport.addEventListener("click", () => {
-  exportPanel.open = true;
-  exportPanel.querySelector("summary")?.focus();
+  exportPanel.hidden = !exportPanel.hidden;
+  openExport.setAttribute("aria-expanded", String(!exportPanel.hidden));
 });
 element("copy").addEventListener("click", async () => {
   const text = vitest.value;
@@ -240,7 +246,6 @@ function renderArguments(before: RunResult, after: RunResult, input: Snapshot) {
 function renderFinding(state: AppState) {
   const result = state.status === "result" ? state : undefined;
   finding.hidden = !result;
-  exportPanel.hidden = !result;
   if (displayedFindings !== result?.findings) {
     displayedFindings = result?.findings;
     element("finding-choice").hidden = (displayedFindings?.length ?? 0) < 2;
@@ -249,21 +254,29 @@ function renderFinding(state: AppState) {
   }
 
   const selected = result?.findings[result.selectedFinding];
-  openExport.disabled = selected?.vitest.kind !== "available";
   if (displayedSelection === selected) return;
   displayedSelection = selected;
   exportStatus.textContent = "";
-  if (!result || !selected) {
-    exportPanel.open = false;
-    return;
-  }
+  const available = selected?.vitest.kind === "available";
+  const expanded = available && openExport.getAttribute("aria-expanded") === "true";
+  openExport.hidden = !available;
+  exportPanel.hidden = !selected || (available && !expanded);
+  openExport.setAttribute("aria-expanded", String(expanded));
+  if (!result || !selected) return;
 
   selector.value = String(result.selectedFinding);
   element("reduced-input").textContent = callText(result.functionName, selected.reducedInput);
-  element("local-minimality").textContent = selected.locallyMinimal ? "Locally minimal." : "Local minimality unconfirmed.";
+  element("local-minimality").textContent = selected.locallyMinimal
+    ? "No simpler input tested kept this difference."
+    : "The search could not confirm whether a simpler input keeps this difference.";
   const matching = result.trials.filter((trial) => trial.findingIndex === result.selectedFinding).length;
-  element("finding-count").textContent = `${number.format(matching)} ${matching === 1 ? "trial" : "trials"} in this finding`
-    + (selected.reducedInputCount > 1 ? ` · ${reducedInputCountText(selected.reducedInputCount)}` : "");
+  const findingCount = element("finding-count");
+  findingCount.textContent = `${number.format(matching)} ${matching === 1 ? "trial" : "trials"} in this finding`;
+  if (selected.reducedInputCount > 1) {
+    const reducedCount = document.createElement("span");
+    reducedCount.textContent = " " + reducedInputCountText(selected.reducedInputCount);
+    findingCount.append(reducedCount);
+  }
   const sameOutcome = selected.before.status === "completed" && selected.before.observation.outcome.kind === "return"
     ? "Same return value" : "Same error";
   let signal = findingLabels[selected.category];
@@ -318,6 +331,10 @@ controller.subscribe((state) => {
   for (const key of fieldNames) {
     const field = formFields[key];
     if (field.value !== state.input[key]) field.value = state.input[key];
+  }
+  renderSourceHighlights();
+  for (const key of fieldNames) {
+    const field = formFields[key];
     const invalid = state.status === "unsupported-input" && state.field === key;
     if (invalid) {
       if (settings.contains(field)) settings.open = true;
@@ -325,7 +342,9 @@ controller.subscribe((state) => {
       field.setAttribute("aria-describedby", "run-status");
     } else {
       field.removeAttribute("aria-invalid");
-      field.removeAttribute("aria-describedby");
+      const changes = key === "before" || key === "after" ? element(`${key}-changes`) : undefined;
+      if (changes && !changes.hidden) field.setAttribute("aria-describedby", changes.id);
+      else field.removeAttribute("aria-describedby");
     }
   }
   cancel.disabled = state.status !== "working";

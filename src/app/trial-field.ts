@@ -2,7 +2,8 @@ import { argumentChangesText, callText, outcomeText, snapshotText } from "../cor
 import type { RunResult, Snapshot } from "../core/types.ts";
 import type { AppState, TriedInput } from "./types.ts";
 
-const revealTime = 1_500;
+const revealTime = 1_000;
+const ringRadius = 7;
 const maxRows = 96;
 const number = new Intl.NumberFormat("en");
 
@@ -66,6 +67,10 @@ export function createTrialField(elements: FieldElements, selectFinding: (index:
     return pinned >= 0 ? pinned : representative;
   }
 
+  function labelRepresentative() {
+    reducedCaption.hidden = pinned < 0 || pinned === representative;
+  }
+
   function showPreview(announce = false) {
     const index = hover >= 0 ? hover : active;
     const trial = index < visible ? trials[index] : undefined;
@@ -86,7 +91,6 @@ export function createTrialField(elements: FieldElements, selectFinding: (index:
 
   function connect() {
     const anchor = anchorIndex();
-    reducedCaption.hidden = pinned < 0 || pinned === representative;
     if (anchor < 0 || anchor >= visible || finding.hidden) {
       line.removeAttribute("d");
       return;
@@ -97,13 +101,18 @@ export function createTrialField(elements: FieldElements, selectFinding: (index:
     const dot = point(anchor);
     const y = from.top - parent.top + canvas.clientTop + dot.y;
     const x = from.left - parent.left + dot.x;
-    const nearTop = !stacked.matches && anchor < columns;
-    const lane = y + (nearTop ? -dy / 2 : dy / 2);
-    const lead = y + (nearTop ? -8 : 8);
+    const direction = dot.y + dy / 2 >= height - 1 ? -1 : 1;
+    const lane = y + direction * dy / 2;
+    const lead = y + direction * ringRadius;
     const rail = from.right - parent.left;
+    const panelX = to.left - parent.left;
+    const panelTop = to.top - parent.top;
+    const panelY = Math.max(panelTop + 16, Math.min(lane, to.bottom - parent.top - 16));
     const path = stacked.matches
-      ? `M ${x} ${lead} V ${lane} H ${rail + 8} V ${to.top - parent.top}`
-      : `M ${x} ${lead} V ${lane} H ${rail + 18} V ${to.top - parent.top + 54} H ${to.left - parent.left}`;
+      ? `M ${x} ${lead} V ${lane} H ${rail + 8} V ${panelTop}`
+      : panelY === lane
+      ? `M ${x} ${lead} V ${lane} H ${panelX}`
+      : `M ${x} ${lead} V ${lane} H ${rail + 18} V ${panelY} H ${panelX}`;
     line.setAttribute("d", path);
   }
 
@@ -140,6 +149,7 @@ export function createTrialField(elements: FieldElements, selectFinding: (index:
       different: getComputedStyle(marks.different).color,
       inconclusive: getComputedStyle(marks.inconclusive).color,
     };
+    const anchor = anchorIndex();
     for (let index = 0; index < visible; index++) {
       const trial = trials[index]!;
       const { x, y } = point(index);
@@ -158,15 +168,15 @@ export function createTrialField(elements: FieldElements, selectFinding: (index:
         context.lineTo(x - 5, y);
         context.closePath();
         context.fill();
-        if (selectedFinding !== undefined && trial.findingIndex === selectedFinding) {
+        if (index === anchor) {
           context.beginPath();
-          context.arc(x, y, 7, 0, 2 * Math.PI);
+          context.arc(x, y, ringRadius, 0, 2 * Math.PI);
           context.stroke();
         }
       } else {
         context.strokeRect(x - 3.5, y - 3.5, 7, 7);
       }
-      if (index === hover || (index === active && document.activeElement === canvas)) {
+      if (index !== anchor && (index === hover || (index === active && document.activeElement === canvas))) {
         context.strokeStyle = getComputedStyle(canvas).color;
         context.strokeRect(x - 8, y - 8, 16, 16);
       }
@@ -201,6 +211,7 @@ export function createTrialField(elements: FieldElements, selectFinding: (index:
     if (trial.findingIndex !== null) {
       pinned = index;
       selectFinding(trial.findingIndex);
+      labelRepresentative();
     }
     showPreview(true);
     schedule();
@@ -259,6 +270,7 @@ export function createTrialField(elements: FieldElements, selectFinding: (index:
   });
   const resize = new ResizeObserver(schedule);
   resize.observe(canvas);
+  resize.observe(finding);
   resize.observe(layout);
   for (const preference of [reducedMotion, stacked, forcedColors]) preference.addEventListener("change", schedule);
 
@@ -268,7 +280,7 @@ export function createTrialField(elements: FieldElements, selectFinding: (index:
       visible = 0;
       announcement.textContent = "";
     }
-    if (!trials.length && state.trials.length) start = performance.now();
+    if (state.status === "working" && state.progress.phase === "preparing") start = performance.now();
     trials = state.trials;
     name = "functionName" in state ? state.functionName : "";
     expected = state.status === "working" ? state.progress.generatedTotal ?? 0 : trials.length;
@@ -279,6 +291,7 @@ export function createTrialField(elements: FieldElements, selectFinding: (index:
       const input = JSON.stringify(state.findings[state.selectedFinding]?.reducedInput);
       representative = trials.findIndex((trial) => JSON.stringify(trial.input) === input);
     }
+    labelRepresentative();
     section.hidden = trials.length === 0;
     if (section.hidden) {
       line.removeAttribute("d");

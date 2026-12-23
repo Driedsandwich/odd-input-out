@@ -14,7 +14,6 @@
           <h1>Odd Input Out</h1>
           <p>Compare how two versions of a function behave.</p>
         </div>
-        <button id="open-export" class="button primary" type="button" aria-controls="export-panel" disabled>Export regression test</button>
       </div>
     </header>
     <main class="shell">
@@ -24,7 +23,7 @@
           <ul id="examples"></ul>
         </details>
         <div class="run-actions">
-          <button class="button run-button" form="comparison" type="submit">Run comparison</button>
+          <button class="button primary run-button" form="comparison" type="submit">Run comparison</button>
           <button class="button" id="cancel" type="button" disabled>Cancel comparison</button>
         </div>
       </div>
@@ -88,7 +87,20 @@
                 <select id="selected-finding"></select>
               </div>
               <p id="finding-count"></p>
+              <button id="open-export" class="button" type="button" aria-controls="export-panel" aria-expanded="false">Export regression test</button>
               <p id="local-minimality"></p>
+            </div>
+            <div id="export-panel" hidden>
+              <p id="vitest-instructions"></p>
+              <div id="test-export">
+                <label for="vitest">Generated Vitest test</label>
+                <textarea id="vitest" readonly spellcheck="false" aria-describedby="vitest-instructions"></textarea>
+                <div class="run-actions">
+                  <button class="button" id="copy" type="button">Copy Vitest test</button>
+                  <button class="button" id="download" type="button">Download Vitest test</button>
+                </div>
+              </div>
+              <p id="export-status" role="status"></p>
             </div>
           </section>
           <svg id="connector" aria-hidden="true" focusable="false"><path id="connector-line"></path></svg>
@@ -111,30 +123,27 @@
         </div>
         <div class="source-pair">
           <div class="editor">
-            <label for="before">Before code</label>
-            <textarea id="before" name="before" spellcheck="false" required></textarea>
+            <div class="editor-heading">
+              <label for="before">Before code</label>
+              <span class="source-changes" id="before-changes" hidden></span>
+            </div>
+            <div class="editor-body">
+              <pre class="source-highlight" id="before-highlight" aria-hidden="true"></pre>
+              <textarea id="before" name="before" spellcheck="false" required></textarea>
+            </div>
           </div>
           <div class="editor">
-            <label for="after">After code</label>
-            <textarea id="after" name="after" spellcheck="false" required></textarea>
+            <div class="editor-heading">
+              <label for="after">After code</label>
+              <span class="source-changes" id="after-changes" hidden></span>
+            </div>
+            <div class="editor-body">
+              <pre class="source-highlight" id="after-highlight" aria-hidden="true"></pre>
+              <textarea id="after" name="after" spellcheck="false" required></textarea>
+            </div>
           </div>
         </div>
       </form>
-      <details id="export-panel" class="utility" hidden>
-        <summary>Regression test</summary>
-        <div class="utility-content">
-          <p id="vitest-instructions"></p>
-          <div id="test-export">
-            <label for="vitest">Generated Vitest test</label>
-            <textarea id="vitest" readonly spellcheck="false" aria-describedby="vitest-instructions"></textarea>
-            <div class="run-actions">
-              <button class="button" id="copy" type="button">Copy Vitest test</button>
-              <button class="button" id="download" type="button">Download Vitest test</button>
-            </div>
-          </div>
-          <p id="export-status" role="status"></p>
-        </div>
-      </details>
       <details id="trial-section" class="utility" hidden>
         <summary>Tried inputs list</summary>
         <ol id="trials"></ol>

@@ -15,7 +15,7 @@ const browserSamples = [...samples, {
 }`,
 }];
 export const examples = browserSamples.map(({ id }) => ({ id, label: id.replaceAll("-", " ") }));
-const initialInput: FormInput = { before: "", after: "", functionName: "", seed: "0", cases: "40" };
+const initialInput: FormInput = { before: "", after: "", functionName: "", seed: "0", cases: "200" };
 export const maxCases = 1_000;
 export const maxSeed = 0xffffffff;
 

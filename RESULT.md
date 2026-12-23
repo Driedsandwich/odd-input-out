@@ -5,28 +5,34 @@
 | Check | Passed | Failed |
 | --- | ---: | ---: |
 | Strict typecheck | 1 | 0 |
-| Unit tests across 7 suites | 102 | 0 |
+| Unit tests across 8 suites | 104 | 0 |
 | TypeScript build | 1 | 0 |
 | Production browser build | 1 | 0 |
-| Browser app tests | 14 | 0 |
+| Browser app tests | 17 | 0 |
 | Browser runner smoke assertions | 4 | 0 |
 
-All checks ran with Node.js 22.22.2. The production build emitted a chunk-size warning for the bundled browser script. The browser app test recorded zero requests after initial load and zero page errors.
+All checks ran with Node.js 22.24.0. The production build emitted the existing chunk-size warning for the bundled browser script. The browser app suite recorded zero requests after initial load and zero page errors.
 
-The first example tried 40 inputs and found one difference. With an empty cart, Before returned `0` and After threw `TypeError`. The observed reveal went from one painted mark to all 40 in 1.44 seconds. The browser tests also checked reduced motion, forced colours, keyboard and pointer inspection, and the one-column layout at 390 px.
+The first full unit run passed all 104 tests. Three subsequent full runs finished with 102, 101 and 102 passes because existing CLI tests hit the five-second test deadline. A focused rerun passed all five CLI tests that had timed out across those runs, using the same deadlines and allowing retries.
 
-The Top scores capture shows a selected trial, `top([0, -1, 0])`, where both versions returned `[0, 0]` and After reordered the caller’s list to `[0, 0, -1]`. The panel shows the reduced representative and the 35 trials grouped into that finding.
+The first example tried 200 distinct inputs and found one difference. With an empty cart, Before returned `0` and After threw `TypeError`.
+
+Across five fresh Chromium loads, the finding appeared a median of 0.68 seconds after comparison started (0.53 to 0.88 seconds). The full field was visible after a median of 1.00 second. Measured from navigation, the same runs took a median of 1.19 seconds to the finding and 1.48 seconds to the complete field. The separate capture batch took 1.35 to 2.12 seconds from navigation to the finding.
+
+The browser tests exercise reduced motion, forced colours, keyboard and pointer inspection, the single selection ring, the connector, the editable source marks and the export disclosure. Changed lines are aligned in both source boxes. For edits beyond the alignment budget, the highlight covers the changed span between common leading and trailing lines.
+
+The Top scores capture shows a selected trial, `top([0, -1, 0])`, where both versions returned `[0, 0]` and After reordered the argument to `[0, 0, -1]`. The panel shows the reduced representative and all 333 trials grouped into that finding.
 
 ### Screenshot review
 
-The first captures had a long error wrapped into a narrow column, source code below the 720 px frame, and a connector sharing the mobile help area. I gave the error class and message separate type treatments, tightened the toolbar and result panel, and routed the mobile line along a dedicated gutter. A second capture showed that the selected score trial needed a label to distinguish it from the panel’s reduced input. The final captures include that label and the code in the interaction view.
+The first captures showed a kink at the desktop panel edge, uneven mobile toolbar controls and an export footer that pushed the source below the 720 px frame. The connector now uses a straight approach when the selected row aligns with the panel. The mobile controls share a height, and the compact export disclosure leaves the start of the changed source visible in the first desktop view. The interaction capture shows the selected trial and its argument change alongside the reduced finding.
 
 | Capture | Dimensions |
 | --- | --- |
 | [First view](shots/first-view-1280x720.png) | 1280 × 720 |
-| [Full desktop page](shots/full-page-1280.png) | 1280 × 876 |
-| [Full mobile page](shots/mobile-390.png) | 390 × 1562 |
-| [Top scores interaction](shots/top-scores-interaction.png) | 1280 × 900 |
+| [Full desktop page](shots/full-page-1280.png) | 1280 × 857 |
+| [Full mobile page](shots/mobile-390.png) | 390 × 1584 |
+| [Top scores interaction](shots/top-scores-interaction.png) | 1280 × 960 |
 
 ## Earlier engine verification
 

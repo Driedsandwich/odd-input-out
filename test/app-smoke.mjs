@@ -51,6 +51,27 @@ before(async () => {
     }
   });
   page = await context.newPage();
+  await page.addInitScript(() => {
+    const methods = CanvasRenderingContext2D.prototype;
+    const { arc, beginPath, clearRect, stroke } = methods;
+    let circle;
+    methods.clearRect = function (...args) {
+      if (this.canvas.id === "trial-plot") window.trialRings = [];
+      return clearRect.apply(this, args);
+    };
+    methods.beginPath = function (...args) {
+      if (this.canvas.id === "trial-plot") circle = undefined;
+      return beginPath.apply(this, args);
+    };
+    methods.arc = function (...args) {
+      if (this.canvas.id === "trial-plot") circle = args.slice(0, 3);
+      return arc.apply(this, args);
+    };
+    methods.stroke = function (...args) {
+      if (this.canvas.id === "trial-plot" && circle) window.trialRings.push(circle);
+      return stroke.apply(this, args);
+    };
+  });
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.setDefaultTimeout(8_000);
   status = page.locator("#run-status");
@@ -74,6 +95,12 @@ async function waitForStatus(text) {
   await status.filter({ hasText: text }).waitFor();
 }
 
+async function finishedTrials() {
+  const count = Number.parseInt(await status.textContent(), 10);
+  await page.waitForFunction((total) => document.getElementById("trials").childElementCount === total, count);
+  return trials.allTextContents();
+}
+
 async function openDetails(id) {
   const details = page.locator(id);
   const summary = details.locator("summary");
@@ -93,13 +120,61 @@ test("loads and computes the first example below a static subfolder, then repeat
   assert.equal(await page.locator("#before-outcome").textContent(), "return 0");
   assert.match(await page.locator("#after-outcome").textContent(), /^throw TypeError\(/);
   const summary = await status.textContent();
-  const attempts = await trials.allTextContents();
+  const attempts = await finishedTrials();
   assert.equal(attempts.length, Number.parseInt(summary, 10));
+  assert.ok(attempts.length >= 200);
+  assert.equal(new Set(await trials.locator("code").allTextContents()).size, attempts.length);
+  assert.equal(await page.locator("#local-minimality").textContent(), "No simpler input tested kept this difference.");
   assert.match(summary, /No difference found is not a proof/);
   await run.press("Enter");
   await waitForStatus(/inputs tried, 1 differs/);
   assert.equal(await status.textContent(), summary);
-  assert.deepEqual(await trials.allTextContents(), attempts);
+  assert.deepEqual(await finishedTrials(), attempts);
+});
+
+test("gives Run comparison primary styling and opens export inside the current finding", async () => {
+  assert.equal(await page.locator(".button.primary").count(), 1);
+  assert.equal(await run.evaluate((button) => button.classList.contains("primary")), true);
+  const finding = page.locator("#finding");
+  const exportButton = finding.getByRole("button", { name: "Export regression test" });
+  const generated = finding.getByLabel("Generated Vitest test");
+  assert.equal(await generated.isVisible(), false);
+  await exportButton.press("Enter");
+  assert.equal(await exportButton.getAttribute("aria-expanded"), "true");
+  assert.equal(await generated.isVisible(), true);
+  await exportButton.press("Space");
+  assert.equal(await exportButton.getAttribute("aria-expanded"), "false");
+  assert.equal(await generated.isVisible(), false);
+});
+
+test("marks edited code by line while preserving textarea text and following its scroll", async () => {
+  const beforeHighlight = page.locator("#before-highlight");
+  const afterHighlight = page.locator("#after-highlight");
+  assert.equal(await page.locator("#before-changes").textContent(), "Changed line 2");
+  assert.match(await beforeHighlight.locator(".changed-line").textContent(), /items\.length/);
+  assert.match(await afterHighlight.locator(".changed-line").textContent(), /items\.reduce/);
+  const start = "export function f() {\n" + "  // unchanged\n".repeat(16);
+  const oldCode = start + "  return 1;\n}";
+  const newCode = start + "  return 2;\n}";
+  await sourceBefore.fill(oldCode);
+  await sourceAfter.fill(newCode);
+  assert.equal(await sourceBefore.inputValue(), oldCode);
+  assert.equal(await sourceAfter.inputValue(), newCode);
+  assert.equal(await sourceBefore.getAttribute("aria-describedby"), "before-changes");
+  assert.equal(await beforeHighlight.locator(".changed-line").textContent(), "  return 1;");
+  assert.equal(await afterHighlight.locator(".changed-line").textContent(), "  return 2;");
+  await sourceBefore.evaluate((field) => { field.scrollTop = field.scrollHeight; });
+  await page.waitForFunction(() => {
+    const field = document.getElementById("before");
+    return field.scrollTop > 0 && field.scrollTop === document.getElementById("before-highlight").scrollTop;
+  });
+  await sourceBefore.fill(newCode);
+  assert.equal(await page.locator("#before-changes").isVisible(), false);
+  assert.equal(await beforeHighlight.locator(".changed-line").count(), 0);
+  assert.equal(await afterHighlight.locator(".changed-line").count(), 0);
+  assert.equal(await sourceBefore.inputValue(), newCode);
+  await chooseExample("Empty shopping cart");
+  await waitForStatus(/inputs tried, 1 differs/);
 });
 
 test("loads the mutation example in one action and copies and downloads its actual test", async () => {
@@ -277,11 +352,13 @@ test("shows the score reorder once and stays in one column at mobile width in fo
   assert.match(await page.locator("#before-arguments").textContent(), /stayed/);
   assert.match(await page.locator("#after-arguments").textContent(), /became/);
   const field = page.locator("#trial-plot");
+  const changedLine = page.locator("#before-highlight .changed-line");
+  assert.equal(await changedLine.evaluate((line) => getComputedStyle(line).textDecorationLine), "underline");
   const [graph, detail] = await Promise.all([field.boundingBox(), page.locator("#finding").boundingBox()]);
   assert.ok(detail.y >= graph.y + graph.height);
   assert.equal(detail.x, graph.x);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth));
-  const attempts = await trials.allTextContents();
+  const attempts = await finishedTrials();
   const matches = attempts.filter((text) => text.startsWith("different mutation"));
   assert.ok(matches.length > 1);
   assert.match(await page.locator("#finding-count").textContent(), new RegExp("^" + matches.length + " trials"));
@@ -295,6 +372,47 @@ test("shows the score reorder once and stays in one column at mobile width in fo
   assert.equal(await page.locator("#preview-after").textContent(), "return [0, 0]\nargument 1 became [0, 0, -1]");
   assert.equal(await page.locator("#reduced-caption").isVisible(), true);
   assert.equal(await field.evaluate((canvas) => getComputedStyle(canvas).outlineStyle), "solid");
+});
+
+test("rings only the selected score trial and routes its connector inside the field", async () => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ forcedColors: "none", reducedMotion: "reduce" });
+  await chooseExample("Top scores");
+  await waitForStatus(/inputs tried, [1-9]\d* differ/);
+  const field = page.locator("#trial-plot");
+  const attempts = await finishedTrials();
+  await page.waitForFunction((count) => document.getElementById("trial-plot").dataset.visibleTrials === String(count), attempts.length);
+  const initialRings = await page.evaluate(() => window.trialRings);
+  assert.equal(initialRings.length, 1);
+  assert.ok(attempts.filter((attempt) => attempt.startsWith("different mutation")).length > 1);
+  const columns = Number(await field.getAttribute("data-columns"));
+  const selected = attempts.findIndex((attempt) => attempt.startsWith("different mutation") && attempt.endsWith("[[0, -1, 0]]"));
+  assert.ok(selected >= 0 && selected < columns);
+  await field.press("Home");
+  for (let index = 0; index < selected; index++) await field.press("ArrowRight");
+  await field.press("Enter");
+  await page.waitForFunction(([x, y]) => window.trialRings.some(([nextX, nextY]) => nextX !== x || nextY !== y), initialRings[0]);
+  const geometry = await page.evaluate(() => {
+    const canvas = document.getElementById("trial-plot");
+    const panel = document.getElementById("finding");
+    const parent = document.getElementById("result-layout").getBoundingClientRect();
+    return {
+      ringCount: window.trialRings.length,
+      ring: window.trialRings[0],
+      path: document.getElementById("connector-line").getAttribute("d"),
+      fieldTop: canvas.getBoundingClientRect().top - parent.top + canvas.clientTop,
+      fieldBottom: canvas.getBoundingClientRect().bottom - parent.top,
+      panelLeft: panel.getBoundingClientRect().left - parent.left,
+    };
+  });
+  assert.equal(geometry.ringCount, 1);
+  const [x, y, radius] = geometry.ring;
+  const path = /^M ([\d.]+) ([\d.]+) V ([\d.]+) H ([\d.]+)$/.exec(geometry.path);
+  assert.ok(path);
+  assert.equal(Number(path[1]), x);
+  assert.equal(Number(path[2]), geometry.fieldTop + y + radius);
+  assert.ok(Number(path[3]) > geometry.fieldTop && Number(path[3]) < geometry.fieldBottom);
+  assert.equal(Number(path[4]), geometry.panelLeft);
 });
 
 test("makes zero network requests after initial load and has no page errors", () => {
