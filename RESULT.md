@@ -61,6 +61,8 @@ The default CLI ran all eight samples with seed 0 and a 120-case budget. The pip
 | `active-tags` | 0 | 0 | All evaluated inputs matched |
 | `normalise-label` | 0 | 0 | All evaluated inputs matched |
 
+The page adds a ninth pair, Top scores, which sorts a copy before the edit and the caller's list after it. The browser smoke test opens it and checks its finding.
+
 ## Reported pairs at 120 cases
 
 The in-place and copied descending sorts went from 15 findings across 960 tried inputs to 1 finding across 454. The representative is `top([0, 1])` and the count of distinct reduced inputs is 2. The copied and in-place default sorts in `first-priority` went from 971 tried inputs to 498.

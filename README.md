@@ -1,4 +1,4 @@
-# Behavioural Diff
+# Odd Input Out
 
 Compare two versions of a self-contained JavaScript or TypeScript function on generated inputs. The engine reports observed differences, reduces counterexamples, and can write a Vitest regression asserting the BEFORE behaviour. Analysis, execution, and reporting run locally.
 
@@ -57,8 +57,8 @@ Ordinary booleans, strings, finite numbers other than `-0`, and null are JSON sc
 ## TypeScript API
 
 ```ts
-import { diff, exportVitest } from "behavioural-diff";
-import { createNodeRunner } from "behavioural-diff/node";
+import { diff, exportVitest } from "odd-input-out";
+import { createNodeRunner } from "odd-input-out/node";
 
 const runner = createNodeRunner();
 try {
@@ -78,7 +78,7 @@ try {
 }
 ```
 
-The built package also exports `createBrowserRunner` from `behavioural-diff/browser`. Import it from a Vite entry point to bundle its module worker. Use a modern browser and a content security policy that permits the worker and dynamic function evaluation.
+The built package also exports `createBrowserRunner` from `odd-input-out/browser`. Import it from a Vite entry point to bundle its module worker. Use a modern browser and a content security policy that permits the worker and dynamic function evaluation.
 
 | Export | Purpose |
 | --- | --- |
@@ -107,4 +107,4 @@ node test/browser-smoke.mjs
 npm run test:browser
 ```
 
-The eight sample pairs and their expected witness classifications are in [src/samples/index.ts](src/samples/index.ts). The pipeline tests also run each full diff and pin a reduced example for every sample with findings. The runner smoke test exercises the published browser API through a Vite fixture. The app smoke test serves the production build from a subfolder, blocks networking after the initial page load and checks both request attempts and application behaviour.
+The page offers nine sample pairs. Eight, with their expected witness classifications, are in [src/samples/index.ts](src/samples/index.ts), and the ninth, Top scores, is in [src/app/controller.ts](src/app/controller.ts). The pipeline tests also run each full diff and pin a reduced example for every sample with findings. The runner smoke test exercises the published browser API through a Vite fixture. The app smoke test serves the production build from a subfolder, blocks networking after the initial page load and checks both request attempts and application behaviour.

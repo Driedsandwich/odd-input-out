@@ -1,5 +1,5 @@
 {
-  "name": "behavioural-diff",
+  "name": "odd-input-out",
   "version": "0.1.0",
   "description": "Local behavioural comparison of JavaScript and TypeScript functions",
   "license": "0BSD",
@@ -10,7 +10,7 @@
     "./node": "./dist/runner/node.js",
     "./browser": "./dist/runner/browser.js"
   },
-  "bin": { "behavioural-diff": "./dist/cli.js" },
+  "bin": { "odd-input-out": "./dist/cli.js" },
   "files": ["dist", "src/samples", "README.md", "LIMITS.md", "DEPENDENCIES.md", "LICENSE"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

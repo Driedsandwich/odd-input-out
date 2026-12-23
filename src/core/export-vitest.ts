@@ -13,7 +13,7 @@ export interface ExportVitestOptions {
 
 /** Generate a Vitest regression that asserts the captured BEFORE observation. */
 export function exportVitest(finding: Finding, options: ExportVitestOptions = {}): string {
-  const { subjectModule = "./subject.js", exportName = "default", engineModule = "behavioural-diff",
+  const { subjectModule = "./subject.js", exportName = "default", engineModule = "odd-input-out",
     title = "preserves BEFORE behaviour (" + finding.category + ")" } = options;
   if (finding.category === "non-deterministic" || finding.category === "timeout" || finding.before.status !== "completed") {
     throw new Error("Vitest export requires a stable, completed BEFORE/AFTER comparison");

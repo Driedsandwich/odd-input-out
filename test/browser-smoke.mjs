@@ -11,8 +11,8 @@ let server;
 try {
   await writeFile(join(root, "index.html"), '<!doctype html><script type="module" src="./smoke.js"></script>');
   await writeFile(join(root, "smoke.js"), `
-    import { analyse, compare, diff, snapshot } from "behavioural-diff";
-    import { createBrowserRunner } from "behavioural-diff/browser";
+    import { analyse, compare, diff, snapshot } from "odd-input-out";
+    import { createBrowserRunner } from "odd-input-out/browser";
 
     const runner = createBrowserRunner({ timeoutMs: 500 });
     try {

@@ -6,7 +6,7 @@ import type { DiffResult, MergedFinding, Trial } from "./core/index.ts";
 import { argumentChangesText, callText, guessedParameters, outcomeText, reducedInputCountText } from "./core/format.ts";
 import { createNodeRunner } from "./runner/node.ts";
 
-const usage = `Usage: behavioural-diff BEFORE AFTER [options]
+const usage = `Usage: odd-input-out BEFORE AFTER [options]
 
   --json                     Print one JSON object
   --function NAME            Compare this named export in both files
