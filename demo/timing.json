@@ -2,125 +2,155 @@
  {
   "id": "S01",
   "title": "The same empty cart gives two different results",
-  "voice": 8.83,
-  "seconds": 10.23,
-  "text": "An empty shopping cart. The old function returns zero. The edited one throws an error. This tool found that input on its own.",
+  "voice": 12.93,
+  "seconds": 14.33,
+  "text": "Odd Input Out compares two versions of a function. Here the input is an empty shopping cart. The old function returns zero. The edited one throws an error. This tool found that input on its own.",
   "sentences": [
    {
-    "text": "An empty shopping cart.",
+    "text": "Odd Input Out compares two versions of a function.",
     "t0": 0.0,
-    "t1": 1.62
+    "t1": 3.01
+   },
+   {
+    "text": "Here the input is an empty shopping cart.",
+    "t0": 3.33,
+    "t1": 5.72
    },
    {
     "text": "The old function returns zero.",
-    "t0": 1.94,
-    "t1": 3.88
+    "t0": 6.04,
+    "t1": 7.98
    },
    {
     "text": "The edited one throws an error.",
-    "t0": 4.2,
-    "t1": 6.1
+    "t0": 8.3,
+    "t1": 10.2
    },
    {
     "text": "This tool found that input on its own.",
-    "t0": 6.42,
-    "t1": 8.51
+    "t0": 10.52,
+    "t1": 12.61
    }
   ]
  },
  {
   "id": "S02",
   "title": "The change looks like a clean-up",
-  "voice": 10.92,
-  "seconds": 12.32,
-  "text": "Here is the edit. An AI assistant could suggest it, and it reads well in a review. The check for an empty list is gone, and reduce was never given a starting value.",
+  "voice": 12.84,
+  "seconds": 14.24,
+  "text": "This is the old code. And this is the edit. An AI assistant could suggest it, and it reads well in a review. The check for an empty list is gone, and reduce was never given a starting value.",
   "sentences": [
    {
-    "text": "Here is the edit.",
+    "text": "This is the old code.",
     "t0": 0.0,
-    "t1": 1.17
+    "t1": 1.39
+   },
+   {
+    "text": "And this is the edit.",
+    "t0": 1.71,
+    "t1": 3.09
    },
    {
     "text": "An AI assistant could suggest it, and it reads well in a review.",
-    "t0": 1.49,
-    "t1": 5.5
+    "t0": 3.41,
+    "t1": 7.42
    },
    {
     "text": "The check for an empty list is gone, and reduce was never given a starting value.",
-    "t0": 5.82,
-    "t1": 10.6
+    "t0": 7.74,
+    "t1": 12.52
    }
   ]
  },
  {
   "id": "S03",
   "title": "Each dot is one input that was run",
-  "voice": 15.55,
-  "seconds": 16.95,
-  "text": "I pick a sample pair, or paste my own, and press compare. Each dot is one input, run through both. The tool guesses what the arguments look like, takes constants from the code, and tries values around them. Then it shrinks the input to a small case.",
+  "voice": 18.41,
+  "seconds": 19.81,
+  "text": "I pick a sample pair. I can also paste my own. This edit adds one equals sign. Each dot is one input, run through both versions. The tool takes constants from the code, here five thousand, and tries values around them. Only five thousand itself gives a different answer.",
   "sentences": [
    {
-    "text": "I pick a sample pair, or paste my own, and press compare.",
+    "text": "I pick a sample pair.",
     "t0": 0.0,
-    "t1": 3.43
+    "t1": 1.41
    },
    {
-    "text": "Each dot is one input, run through both.",
-    "t0": 3.75,
-    "t1": 6.31
+    "text": "I can also paste my own.",
+    "t0": 1.73,
+    "t1": 3.37
    },
    {
-    "text": "The tool guesses what the arguments look like, takes constants from the code, and tries values around them.",
-    "t0": 6.63,
-    "t1": 12.82
+    "text": "This edit adds one equals sign.",
+    "t0": 3.69,
+    "t1": 5.72
    },
    {
-    "text": "Then it shrinks the input to a small case.",
-    "t0": 13.14,
-    "t1": 15.23
+    "text": "Each dot is one input, run through both versions.",
+    "t0": 6.04,
+    "t1": 9.13
+   },
+   {
+    "text": "The tool takes constants from the code, here five thousand, and tries values around them.",
+    "t0": 9.45,
+    "t1": 14.74
+   },
+   {
+    "text": "Only five thousand itself gives a different answer.",
+    "t0": 15.06,
+    "t1": 18.09
    }
   ]
  },
  {
   "id": "S04",
   "title": "Equal answers can still hide a change",
-  "voice": 13.35,
-  "seconds": 14.75,
-  "text": "This pair returns the same top two scores. Look at the list that was passed in. Before, it stays as it was. After, it comes back in a different order. Any code that uses the list later gets the new order.",
+  "voice": 21.23,
+  "seconds": 22.63,
+  "text": "In the next pair, many inputs differ, and some are messy. The tool shrinks them to small ones, like zero, one, zero. Both versions return the same top two scores. Look at the list that was passed in. Before, it stays as it was. After, it comes back in a different order. Any code that uses the list later gets the new order.",
   "sentences": [
    {
-    "text": "This pair returns the same top two scores.",
+    "text": "In the next pair, many inputs differ, and some are messy.",
     "t0": 0.0,
-    "t1": 2.47
+    "t1": 3.18
+   },
+   {
+    "text": "The tool shrinks them to small ones, like zero, one, zero.",
+    "t0": 3.5,
+    "t1": 7.21
+   },
+   {
+    "text": "Both versions return the same top two scores.",
+    "t0": 7.53,
+    "t1": 10.35
    },
    {
     "text": "Look at the list that was passed in.",
-    "t0": 2.79,
-    "t1": 4.67
+    "t0": 10.67,
+    "t1": 12.54
    },
    {
     "text": "Before, it stays as it was.",
-    "t0": 4.99,
-    "t1": 6.85
+    "t0": 12.86,
+    "t1": 14.72
    },
    {
     "text": "After, it comes back in a different order.",
-    "t0": 7.17,
-    "t1": 9.56
+    "t0": 15.04,
+    "t1": 17.43
    },
    {
     "text": "Any code that uses the list later gets the new order.",
-    "t0": 9.88,
-    "t1": 13.03
+    "t0": 17.75,
+    "t1": 20.91
    }
   ]
  },
  {
   "id": "S05",
   "title": "The finding becomes a test",
-  "voice": 10.82,
-  "seconds": 12.22,
-  "text": "I can copy a finding as a Vitest test. The same check runs from the command line. With the JSON option, a coding agent can read the result after its own edit.",
+  "voice": 12.91,
+  "seconds": 14.31,
+  "text": "I can copy a finding as a Vitest test. The same check runs from the command line. This is the empty cart again. With the JSON option, a coding agent can read the result after its own edit.",
   "sentences": [
    {
     "text": "I can copy a finding as a Vitest test.",
@@ -133,28 +163,43 @@
     "t1": 5.16
    },
    {
-    "text": "With the JSON option, a coding agent can read the result after its own edit.",
+    "text": "This is the empty cart again.",
     "t0": 5.48,
-    "t1": 10.5
+    "t1": 7.25
+   },
+   {
+    "text": "With the JSON option, a coding agent can read the result after its own edit.",
+    "t0": 7.57,
+    "t1": 12.59
    }
   ]
  },
  {
   "id": "S06",
   "title": "No finding is not a proof",
-  "voice": 9.28,
-  "seconds": 10.68,
-  "text": "Two of the nine sample pairs are rewrites that change nothing, and it stays quiet on both. That only means none of the inputs it tried showed a difference.",
+  "voice": 11.84,
+  "seconds": 13.24,
+  "text": "Two of the nine sample pairs are rewrites that change nothing. This is one, and this is the other. It stays quiet on both. That only means none of the inputs it tried showed a difference.",
   "sentences": [
    {
-    "text": "Two of the nine sample pairs are rewrites that change nothing, and it stays quiet on both.",
+    "text": "Two of the nine sample pairs are rewrites that change nothing.",
     "t0": 0.0,
-    "t1": 5.18
+    "t1": 3.54
+   },
+   {
+    "text": "This is one, and this is the other.",
+    "t0": 3.86,
+    "t1": 5.91
+   },
+   {
+    "text": "It stays quiet on both.",
+    "t0": 6.23,
+    "t1": 7.74
    },
    {
     "text": "That only means none of the inputs it tried showed a difference.",
-    "t0": 5.5,
-    "t1": 8.96
+    "t0": 8.06,
+    "t1": 11.52
    }
   ]
  },

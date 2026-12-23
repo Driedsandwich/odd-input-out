@@ -7,7 +7,7 @@
 ## S01: The same empty cart gives two different results
 - Seconds: 14
 - Narration:
-  An empty shopping cart. The old function returns zero. The edited one throws an error. This tool found that input on its own.
+  Odd Input Out compares two versions of a function. Here the input is an empty shopping cart. The old function returns zero. The edited one throws an error. This tool found that input on its own.
 - On-screen text:
   [] / Before: 0 / After: throws
 - Sources:
@@ -19,7 +19,7 @@
 ## S02: The change looks like a clean-up
 - Seconds: 20
 - Narration:
-  Here is the edit. An AI assistant could suggest it, and it reads well in a review. The check for an empty list is gone, and reduce was never given a starting value.
+  This is the old code. And this is the edit. An AI assistant could suggest it, and it reads well in a review. The check for an empty list is gone, and reduce was never given a starting value.
 - On-screen text:
   items.length === 0 ? 0 : items.reduce(…)  /  items.reduce(…)
 - Sources:
@@ -31,19 +31,19 @@
 ## S03: Each dot is one input that was run
 - Seconds: 27
 - Narration:
-  I pick a sample pair, or paste my own, and press compare. Each dot is one input, run through both. The tool guesses what the arguments look like, takes constants from the code, and tries values around them. Then it shrinks the input to a small case.
+  I pick a sample pair. I can also paste my own. This edit adds one equals sign. Each dot is one input, run through both versions. The tool takes constants from the code, here five thousand, and tries values around them. Only five thousand itself gives a different answer.
 - On-screen text:
-  5000 → 4999, 5000, 5001
+  4999 same / 5000 different / 5001 same
 - Sources:
-  README, input selection
+  README, input selection; engine result, service fee
 - Must-keep conditions:
 - Screen action:
-  Press Compare. Move along the dots with the arrow keys.
+  Show both versions of the code, then move along the dots with the arrow keys.
 
 ## S04: Equal answers can still hide a change
 - Seconds: 27
 - Narration:
-  This pair returns the same top two scores. Look at the list that was passed in. Before, it stays as it was. After, it comes back in a different order. Any code that uses the list later gets the new order.
+  In the next pair, many inputs differ, and some are messy. The tool shrinks them to small ones, like zero, one, zero. Both versions return the same top two scores. Look at the list that was passed in. Before, it stays as it was. After, it comes back in a different order. Any code that uses the list later gets the new order.
 - On-screen text:
   Same return value. Argument 1: [0, 1, 0] → [1, 0, 0]
 - Sources:
@@ -55,7 +55,7 @@
 ## S05: The finding becomes a test
 - Seconds: 18
 - Narration:
-  I can copy a finding as a Vitest test. The same check runs from the command line. With the JSON option, a coding agent can read the result after its own edit.
+  I can copy a finding as a Vitest test. The same check runs from the command line. This is the empty cart again. With the JSON option, a coding agent can read the result after its own edit.
 - On-screen text:
   npm run cli -- examples/before.ts examples/after.ts
 - Sources:
@@ -67,14 +67,14 @@
 ## S06: No finding is not a proof
 - Seconds: 20
 - Narration:
-  Two of the nine sample pairs are rewrites that change nothing, and it stays quiet on both. That only means none of the inputs it tried showed a difference.
+  Two of the nine sample pairs are rewrites that change nothing. This is one, and this is the other. It stays quiet on both. That only means none of the inputs it tried showed a difference.
 - On-screen text:
   9 sample pairs / 7 differ / 2 with no finding
 - Sources:
   bundled pairs, 104 tests
 - Must-keep conditions:
 - Screen action:
-  Open an equivalent pair. All dots the same.
+  Open both equivalent pairs. All dots the same.
 
 ## S07: It runs small functions without imports
 - Seconds: 14
