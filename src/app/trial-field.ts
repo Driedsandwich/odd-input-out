@@ -95,19 +95,26 @@ export function createTrialField(elements: FieldElements, selectFinding: (index:
       line.removeAttribute("d");
       return;
     }
-    const parent = layout.getBoundingClientRect();
-    const from = canvas.getBoundingClientRect();
-    const to = finding.getBoundingClientRect();
+    // Measure in layout pixels, so the line stays on its dot when an ancestor is scaled.
+    const outer = layout.getBoundingClientRect();
+    const scale = outer.width / layout.offsetWidth || 1;
+    const within = (node: Element) => {
+      const { left, right, top, bottom } = node.getBoundingClientRect();
+      return { left: (left - outer.left) / scale, right: (right - outer.left) / scale,
+        top: (top - outer.top) / scale, bottom: (bottom - outer.top) / scale };
+    };
+    const from = within(canvas);
+    const to = within(finding);
     const dot = point(anchor);
-    const y = from.top - parent.top + canvas.clientTop + dot.y;
-    const x = from.left - parent.left + dot.x;
+    const y = from.top + canvas.clientTop + dot.y;
+    const x = from.left + dot.x;
     const direction = dot.y + dy / 2 >= height - 1 ? -1 : 1;
     const lane = y + direction * dy / 2;
     const lead = y + direction * ringRadius;
-    const rail = from.right - parent.left;
-    const panelX = to.left - parent.left;
-    const panelTop = to.top - parent.top;
-    const panelY = Math.max(panelTop + 16, Math.min(lane, to.bottom - parent.top - 16));
+    const rail = from.right;
+    const panelX = to.left;
+    const panelTop = to.top;
+    const panelY = Math.max(panelTop + 16, Math.min(lane, to.bottom - 16));
     const path = stacked.matches
       ? `M ${x} ${lead} V ${lane} H ${rail + 8} V ${panelTop}`
       : panelY === lane
