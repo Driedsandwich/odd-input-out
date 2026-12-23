@@ -55,29 +55,29 @@
  {
   "id": "S03",
   "title": "Each dot is one input that was run",
-  "voice": 14.46,
-  "seconds": 15.86,
-  "text": "I paste both versions and press compare. Each dot is one input, run through both. The tool guesses what the arguments look like, takes constants from the code, and tries values around them. Then it shrinks the input to a small case.",
+  "voice": 15.55,
+  "seconds": 16.95,
+  "text": "I pick a sample pair, or paste my own, and press compare. Each dot is one input, run through both. The tool guesses what the arguments look like, takes constants from the code, and tries values around them. Then it shrinks the input to a small case.",
   "sentences": [
    {
-    "text": "I paste both versions and press compare.",
+    "text": "I pick a sample pair, or paste my own, and press compare.",
     "t0": 0.0,
-    "t1": 2.35
+    "t1": 3.43
    },
    {
     "text": "Each dot is one input, run through both.",
-    "t0": 2.67,
-    "t1": 5.23
+    "t0": 3.75,
+    "t1": 6.31
    },
    {
     "text": "The tool guesses what the arguments look like, takes constants from the code, and tries values around them.",
-    "t0": 5.55,
-    "t1": 11.73
+    "t0": 6.63,
+    "t1": 12.82
    },
    {
     "text": "Then it shrinks the input to a small case.",
-    "t0": 12.05,
-    "t1": 14.14
+    "t0": 13.14,
+    "t1": 15.23
    }
   ]
  },
@@ -118,24 +118,24 @@
  {
   "id": "S05",
   "title": "The finding becomes a test",
-  "voice": 10.88,
-  "seconds": 12.28,
+  "voice": 10.82,
+  "seconds": 12.22,
   "text": "I can copy a finding as a Vitest test. The same check runs from the command line. With the JSON option, a coding agent can read the result after its own edit.",
   "sentences": [
    {
     "text": "I can copy a finding as a Vitest test.",
     "t0": 0.0,
-    "t1": 2.56
+    "t1": 2.5
    },
    {
     "text": "The same check runs from the command line.",
-    "t0": 2.88,
-    "t1": 5.23
+    "t0": 2.82,
+    "t1": 5.16
    },
    {
     "text": "With the JSON option, a coding agent can read the result after its own edit.",
-    "t0": 5.55,
-    "t1": 10.56
+    "t0": 5.48,
+    "t1": 10.5
    }
   ]
  },

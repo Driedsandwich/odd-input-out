@@ -31,7 +31,7 @@
 ## S03: Each dot is one input that was run
 - Seconds: 27
 - Narration:
-  I paste both versions and press compare. Each dot is one input, run through both. The tool guesses what the arguments look like, takes constants from the code, and tries values around them. Then it shrinks the input to a small case.
+  I pick a sample pair, or paste my own, and press compare. Each dot is one input, run through both. The tool guesses what the arguments look like, takes constants from the code, and tries values around them. Then it shrinks the input to a small case.
 - On-screen text:
   5000 → 4999, 5000, 5001
 - Sources:
